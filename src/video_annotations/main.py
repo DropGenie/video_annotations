@@ -2,7 +2,7 @@ import cv2
 import numpy as np
 
 # --- Configuration ---
-VIDEO_PATH = "video.mp4"  # Path to your video file
+VIDEO_PATH = "src/video_annotations/data/video.mp4"  # Path to your video file
 OUTPUT_WIDTH = 600  # Desired width of flattened board view
 OUTPUT_HEIGHT = 600  # Desired height of flattened board view
 
