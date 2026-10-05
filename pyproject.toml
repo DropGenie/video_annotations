@@ -1,0 +1,16 @@
+[project]
+name = "video-annotations"
+version = "0.0.0"
+description = "Program to automate video annotation of DropGenie chip runs"
+authors = [
+    {name = "Philippe Vo",email = "philippe.vo.nam@gmail.com"}
+]
+requires-python = ">=3.14"
+dependencies = [
+    "opencv-python (>=5.0.0.93,<6.0.0.0)"
+]
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
