@@ -5,8 +5,11 @@ VIDEO_PATH = "src/video_annotations/data/video.mp4"
 cap = cv2.VideoCapture(VIDEO_PATH)
 
 bg_subtractor = cv2.createBackgroundSubtractorMOG2(
-    history=1000, varThreshold=3, detectShadows=False
+    history=2000, varThreshold=3, detectShadows=False
 )
+# bg_subtractor = cv2.createBackgroundSubtractorKNN(
+#     history=1000, dist2Threshold=100, detectShadows=False
+# )
 
 params = cv2.SimpleBlobDetector_Params()
 params.filterByArea = True
@@ -35,22 +38,22 @@ while cap.isOpened():
     fg_mask = bg_subtractor.apply(frame)
     _, binary_mask = cv2.threshold(fg_mask, 250, 255, cv2.THRESH_BINARY)
 
-    # 2. Extract Canny edges from the original frame (grayscale)
-    gray_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    # Blur slightly first to reduce high-frequency noise before Canny
-    blurred_frame = cv2.GaussianBlur(gray_frame, (5, 5), 0)
-    canny_edges = cv2.Canny(blurred_frame, threshold1=30, threshold2=100)
-
-    # 3. COMBINE: Keep Canny edges ONLY inside the moving motion region (binary_mask)
-    # This prevents static background edges from interfering
-    motion_edges = cv2.bitwise_and(canny_edges, canny_edges, mask=binary_mask)
-
-    # Merge the MOG2 binary mask with the motion-restricted Canny edges
-    combined_mask = cv2.bitwise_or(binary_mask, motion_edges)
+    # # 2. Extract Canny edges from the original frame (grayscale)
+    # gray_frame = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    # # Blur slightly first to reduce high-frequency noise before Canny
+    # blurred_frame = cv2.GaussianBlur(gray_frame, (5, 5), 0)
+    # canny_edges = cv2.Canny(blurred_frame, threshold1=30, threshold2=100)
+    #
+    # # 3. COMBINE: Keep Canny edges ONLY inside the moving motion region (binary_mask)
+    # # This prevents static background edges from interfering
+    # motion_edges = cv2.bitwise_and(canny_edges, canny_edges, mask=binary_mask)
+    #
+    # # Merge the MOG2 binary mask with the motion-restricted Canny edges
+    # combined_mask = cv2.bitwise_or(binary_mask, motion_edges)
 
     # 4. MORPHOLOGY: Clean noise and connect outer droplet rings
     open_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
-    cleaned_mask = cv2.morphologyEx(combined_mask, cv2.MORPH_OPEN, open_kernel)
+    cleaned_mask = cv2.morphologyEx(binary_mask, cv2.MORPH_OPEN, open_kernel)
 
     close_kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
     cleaned_mask = cv2.morphologyEx(cleaned_mask, cv2.MORPH_CLOSE, close_kernel)
