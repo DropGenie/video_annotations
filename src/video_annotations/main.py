@@ -16,8 +16,16 @@ reliably to an exact frame.)
 import sys
 
 import cv2
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QImage, QKeySequence, QPixmap, QShortcut
+from PySide6.QtCore import Qt, QTimer, Signal, QPointF, QRectF
+from PySide6.QtGui import (
+    QImage,
+    QKeySequence,
+    QPixmap,
+    QShortcut,
+    QColor,
+    QPainter,
+    QPen,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QFormLayout,
@@ -80,6 +88,168 @@ class VideoDisplay(QLabel):
         self._rescale()
 
 
+class ZoomableVideoDisplay(QWidget):
+    """
+    Left-drag   : draw a rectangle -> zoom to it
+    Wheel       : zoom in/out around the cursor
+    Right/Middle-drag : pan
+    Double-click: reset
+    """
+
+    ZOOM_STEP = 1.05
+    MIN_VIEW_PX = 4  # don't zoom in past a 4px-wide region of the image
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._pixmap = None
+        self._view = QRectF()  # visible region, in image pixel coords
+        self._sel_start = None  # rubber-band start (widget coords)
+        self._sel_now = None
+        self._pan_last = None
+        self.setCursor(Qt.CrossCursor)
+        self.setMinimumSize(320, 180)
+        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
+
+    # ---------------------------------------------------------- public API
+    def set_frame(self, pixmap: QPixmap):
+        """Pass the FULL-size pixmap (don't pre-scale it)."""
+        size_changed = self._pixmap is None or pixmap.size() != self._pixmap.size()
+        self._pixmap = pixmap
+        if size_changed:
+            self.reset_zoom()  # new video resolution -> start fresh
+        else:
+            self.update()  # same video -> keep the current zoom
+
+    def reset_zoom(self):
+        if self._pixmap is not None:
+            self._view = QRectF(self._pixmap.rect())
+            self.update()
+
+    def zoom_in(self):
+        self._zoom_at(QPointF(self.rect().center()), self.ZOOM_STEP)
+
+    def zoom_out(self):
+        self._zoom_at(QPointF(self.rect().center()), 1 / self.ZOOM_STEP)
+
+    # ----------------------------------------------------- coordinate maths
+    def _target_rect(self) -> QRectF:
+        """Where the view rect is drawn in the widget (aspect-preserving)."""
+        if self._view.isEmpty():
+            return QRectF()
+        s = min(self.width() / self._view.width(), self.height() / self._view.height())
+        w, h = self._view.width() * s, self._view.height() * s
+        return QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
+
+    def _scale(self) -> float:
+        t = self._target_rect()
+        return t.width() / self._view.width() if not t.isEmpty() else 1.0
+
+    def _to_image(self, p: QPointF) -> QPointF:
+        t, s = self._target_rect(), self._scale()
+        return QPointF(
+            self._view.x() + (p.x() - t.x()) / s, self._view.y() + (p.y() - t.y()) / s
+        )
+
+    def _clamp_pan(self):
+        img = self._pixmap.rect()
+        v = self._view
+        x = min(max(v.x(), 0), max(img.width() - v.width(), 0))
+        y = min(max(v.y(), 0), max(img.height() - v.height(), 0))
+        self._view.moveTo(x, y)
+
+    # ------------------------------------------------------------- zooming
+    def _zoom_at(self, pos: QPointF, factor: float):
+        if self._pixmap is None:
+            return
+        t = self._target_rect()
+        # keep the anchor inside the drawn image (cursor may be in the black bars)
+        pos = QPointF(
+            min(max(pos.x(), t.left()), t.right()),
+            min(max(pos.y(), t.top()), t.bottom()),
+        )
+        anchor = self._to_image(pos)
+        rel = QPointF((pos.x() - t.x()) / t.width(), (pos.y() - t.y()) / t.height())
+
+        w, h = self._view.width() / factor, self._view.height() / factor
+        img = self._pixmap.rect()
+        if w >= img.width() and h >= img.height():
+            self.reset_zoom()  # zoomed all the way out
+            return
+        if w < self.MIN_VIEW_PX or h < self.MIN_VIEW_PX:
+            return  # zoomed in far enough
+
+        # the image point under the cursor stays under the cursor
+        self._view = QRectF(anchor.x() - rel.x() * w, anchor.y() - rel.y() * h, w, h)
+        self._clamp_pan()
+        self.update()
+
+    def _zoom_to_widget_rect(self, r: QRectF):
+        a, b = self._to_image(r.topLeft()), self._to_image(r.bottomRight())
+        sel = QRectF(a, b).normalized().intersected(QRectF(self._pixmap.rect()))
+        if sel.width() >= self.MIN_VIEW_PX and sel.height() >= self.MIN_VIEW_PX:
+            self._view = sel
+            self.update()
+
+    # -------------------------------------------------------------- events
+    def mousePressEvent(self, e):
+        if self._pixmap is None:
+            return
+        if e.button() == Qt.LeftButton:
+            self._sel_start = self._sel_now = e.position()
+        elif e.button() in (Qt.RightButton, Qt.MiddleButton):
+            self._pan_last = e.position()
+            self.setCursor(Qt.ClosedHandCursor)
+
+    def mouseMoveEvent(self, e):
+        if self._sel_start is not None:
+            self._sel_now = e.position()
+            self.update()  # redraw the rubber band
+        elif self._pan_last is not None:
+            d = (e.position() - self._pan_last) / self._scale()
+            self._view.translate(-d.x(), -d.y())
+            self._clamp_pan()
+            self._pan_last = e.position()
+            self.update()
+
+    def mouseReleaseEvent(self, e):
+        if e.button() == Qt.LeftButton and self._sel_start is not None:
+            r = QRectF(self._sel_start, e.position()).normalized()
+            self._sel_start = self._sel_now = None
+            if r.width() > 8 and r.height() > 8:  # ignore accidental clicks
+                self._zoom_to_widget_rect(r)
+            self.update()
+        elif e.button() in (Qt.RightButton, Qt.MiddleButton):
+            self._pan_last = None
+            self.setCursor(Qt.CrossCursor)
+
+    def wheelEvent(self, e):
+        f = self.ZOOM_STEP if e.angleDelta().y() > 0 else 1 / self.ZOOM_STEP
+        self._zoom_at(e.position(), f)
+
+    def mouseDoubleClickEvent(self, e):
+        self.reset_zoom()
+
+    # ------------------------------------------------------------ painting
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.fillRect(self.rect(), Qt.black)
+
+        if self._pixmap is None:
+            p.setPen(QColor("#aaa"))
+            p.drawText(self.rect(), Qt.AlignCenter, "Drag & drop a video file here")
+            return
+
+        # smooth when shrinking, nearest-neighbour when magnifying (see real pixels)
+        p.setRenderHint(QPainter.SmoothPixmapTransform, self._scale() < 1.0)
+        p.drawPixmap(self._target_rect(), self._pixmap, self._view)
+
+        if self._sel_start is not None:
+            pen = QPen(QColor(255, 255, 255), 1, Qt.DashLine)
+            p.setPen(pen)
+            p.setBrush(QColor(255, 255, 255, 40))
+            p.drawRect(QRectF(self._sel_start, self._sel_now).normalized())
+
+
 class VideoFrameWidget(QWidget):
     """Drag-and-drop video viewer with frame stepping and frame jumping."""
 
@@ -106,7 +276,7 @@ class VideoFrameWidget(QWidget):
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self):
-        self.display = VideoDisplay()
+        self.display = ZoomableVideoDisplay()
 
         self.slider = QSlider(Qt.Horizontal)
         self.slider.setRange(0, 0)
@@ -256,7 +426,6 @@ class VideoFrameWidget(QWidget):
 
     def seek(self, frame: int):
         """Display an exact frame number (0-based)."""
-        print(frame)
         if self._cap is None or self._frame_count <= 0:
             return
         frame = max(0, min(int(frame), self._frame_count - 1))
