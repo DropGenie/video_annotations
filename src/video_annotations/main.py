@@ -334,12 +334,17 @@ class VideoFrameWidget(QWidget):
 
         self.info_label = QLabel("No video loaded")
         self.info_label.setStyleSheet("color: gray;")
+        self.zoom_info_label = QLabel(
+            "drag-rect : zoom rectangle | double-left-click : reset zoom | mouse-wheel : zoom in/out | right-click drag : pan | space : toggle play/pause | left-right : +/- 1 frame | (shift) left-right : +/- 5 frame"
+        )
+        self.zoom_info_label.setStyleSheet("color: gray;")
 
         layout = QGridLayout(self)
         layout.addWidget(self.display, 0, 0)
         layout.addWidget(self.slider, 1, 0)
         layout.addLayout(controls, 2, 0)
         layout.addWidget(self.info_label, 3, 0)
+        layout.addWidget(self.zoom_info_label, 4, 0)
         layout.addLayout(checkpoints, 0, 1)
 
     def _build_shortcuts(self):
