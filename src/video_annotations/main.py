@@ -20,6 +20,8 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QImage, QKeySequence, QPixmap, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QFormLayout,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -29,6 +31,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from video_annotations.utils.video_step_frame_map import videoStepFrameMap
 
 VIDEO_EXTENSIONS = (
     ".mp4",
@@ -142,14 +146,31 @@ class VideoFrameWidget(QWidget):
         controls.addSpacing(12)
         controls.addWidget(self.time_label)
 
+        checkpoints = QVBoxLayout()
+        self.checkpointsContainer = []
+        for checkpointLabel, checkpoint in videoStepFrameMap.items():
+            button = QPushButton(checkpointLabel)
+
+            # Extract the frame value safely for this specific iteration
+            target_frame = checkpoint["frame"]
+            highlightFlag = checkpoint["highlight"]
+            if highlightFlag:
+                button.setStyleSheet("background-color: #2D3C59; color: white;")
+
+            # Use default arguments (f=target_frame) to "capture" the value right now
+            button.clicked.connect(lambda checked=False, f=target_frame: self.seek(f))
+            checkpoints.addWidget(button)
+            self.checkpointsContainer.append(button)
+
         self.info_label = QLabel("No video loaded")
         self.info_label.setStyleSheet("color: gray;")
 
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.display, 1)
-        layout.addWidget(self.slider)
-        layout.addLayout(controls)
-        layout.addWidget(self.info_label)
+        layout = QGridLayout(self)
+        layout.addWidget(self.display, 0, 0)
+        layout.addWidget(self.slider, 1, 0)
+        layout.addLayout(controls, 2, 0)
+        layout.addWidget(self.info_label, 3, 0)
+        layout.addLayout(checkpoints, 0, 1)
 
     def _build_shortcuts(self):
         def sc(seq, fn):
@@ -173,6 +194,9 @@ class VideoFrameWidget(QWidget):
             self.slider,
             self.spin,
         ):
+            w.setEnabled(enabled)
+
+        for w in self.checkpointsContainer:
             w.setEnabled(enabled)
 
     # ------------------------------------------------------- drag and drop
@@ -232,6 +256,7 @@ class VideoFrameWidget(QWidget):
 
     def seek(self, frame: int):
         """Display an exact frame number (0-based)."""
+        print(frame)
         if self._cap is None or self._frame_count <= 0:
             return
         frame = max(0, min(int(frame), self._frame_count - 1))
