@@ -29,7 +29,7 @@ videoStepFrameMap = {
         "frame": 2836,
         "highlight": False,
     },
-    "cells-dispensing": {
+    "cells-dispensed": {
         "step": 398,
         "frame": 2883,
         "highlight": True,
@@ -64,7 +64,7 @@ videoStepFrameMap = {
         "frame": 4067,
         "highlight": False,
     },
-    "le-dispensing": {
+    "le-dispensed": {
         "step": 604,
         "frame": 4101,
         "highlight": True,
@@ -79,7 +79,7 @@ videoStepFrameMap = {
         "frame": -1,  # the frame number is different from run to run because of electroporation parameters
         "highlight": False,
     },
-    "offload": {
+    "offloaded": {
         "step": 720,
         "frame": -1,  # the frame number is different from run to run because of electroporation parameters
         "highlight": False,

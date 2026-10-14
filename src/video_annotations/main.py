@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow
 
 from video_annotations.gui.widgets.video_widget import VideoFrameWidget
 from video_annotations.gui.widgets.input_widget import InputWidget
+from video_annotations.gui.viewmodels.input_viewmodel import InputViewModel
 
 
 class MainWindow(QMainWindow):
@@ -36,7 +37,8 @@ class MainWindow(QMainWindow):
 
         # 3. Initialize your custom widgets
         self.videoFrameWidget = VideoFrameWidget()
-        self.inputWidget = InputWidget()
+        self.inputViewModel = InputViewModel()
+        self.inputWidget = InputWidget(self.inputViewModel)
 
         # 4. Add them to the layout
         layout.addWidget(self.videoFrameWidget)
