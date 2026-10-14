@@ -1,6 +1,7 @@
 from PySide6 import QtWidgets, QtCore
 
 from video_annotations.gui.widgets.grid_widget import SelectableGrid
+from video_annotations.gui.models.input_model import Issue
 from video_annotations.utils.video_step_frame_map import videoStepFrameMap
 
 
@@ -47,8 +48,11 @@ class IssueInputDialog(QtWidgets.QDialog):
 
 
 class InputWidget(QtWidgets.QWidget):
-    on_get_all_issues = QtCore.Signal()
-    on_append_issue = QtCore.Signal(str, str)
+    on_get_all_issues_options = QtCore.Signal()
+    on_append_issue_option = QtCore.Signal(str, str)
+    on_append_issue_table = QtCore.Signal(dict)
+    on_append_issue = QtCore.Signal(object)
+    on_append_issue_ids = QtCore.Signal()
 
     def __init__(self, vm, parent=None):
         super().__init__(parent)
@@ -56,7 +60,7 @@ class InputWidget(QtWidgets.QWidget):
         self.allIssuesMap = {}
         self.build_ui()
         self.connect_signals()
-        self.get_all_issues()
+        self.get_all_issues_options()
         self.setMaximumWidth(500)
 
     def build_ui(self):
@@ -74,7 +78,7 @@ class InputWidget(QtWidgets.QWidget):
         )
         self.issueCombo = QtWidgets.QComboBox()
         self.issueButton = QtWidgets.QPushButton("+")
-        self.issueButton.clicked.connect(self.append_issue)
+        self.issueButton.clicked.connect(self.append_issue_option)
         self.parentIssueCombo = QtWidgets.QComboBox()
         self.parentIssueCombo.addItems(["NA"])
 
@@ -103,12 +107,15 @@ class InputWidget(QtWidgets.QWidget):
         self.setLayout(layout)
 
     def connect_signals(self):
-        self.on_get_all_issues.connect(self.vm.get_all_issues)
-        self.on_append_issue.connect(self.vm.append_issue)
+        self.on_get_all_issues_options.connect(self.vm.get_all_issues_options)
+        self.on_append_issue_option.connect(self.vm.append_issue_option)
         self.vm.on_issue_combo_downloaded.connect(self.set_all_issues)
+        self.on_append_issue.connect(self.vm.append_issue)
+        self.on_append_issue_ids.connect(self.vm.get_all_issues_id)
+        self.vm.on_get_issue_ids.connect(self.set_parent_issue_combo)
 
-    def get_all_issues(self):
-        self.on_get_all_issues.emit()
+    def get_all_issues_options(self):
+        self.on_get_all_issues_options.emit()
 
     def set_all_issues(self, allIssuesMap):
         self.allIssuesMap = allIssuesMap
@@ -133,7 +140,11 @@ class InputWidget(QtWidgets.QWidget):
         except KeyError:
             print("key doesnt exist")
 
-    def append_issue(self):
+    def set_parent_issue_combo(self, issueIds):
+        self.parentIssueCombo.clear()
+        self.parentIssueCombo.addItems(issueIds)
+
+    def append_issue_option(self):
         data = [[self.issueCombo.itemText(i)] for i in range(self.issueCombo.count())]
         header = ["issue"]
         dialog = IssueInputDialog(data, header, self)
@@ -147,7 +158,7 @@ class InputWidget(QtWidgets.QWidget):
             if issue:
                 if issue not in existingIssues:
                     print(f"User entered: {issue}")
-                    self.on_append_issue.emit(issue, operationText)
+                    self.on_append_issue_option.emit(issue, operationText)
                 else:
                     print("already exists")
 
@@ -162,21 +173,36 @@ class InputWidget(QtWidgets.QWidget):
         isMismatchAffected = self.isMismatchCheckbox.isChecked()
         notesText = self.notesEdit.toPlainText()
 
-        data = {
-            "locations": locations,
-            "operation": operationText,
-            "type": typeText,
-            "issue": issueText,
-            "parent-issue": parentIssue,
-            "is_root": isRoot,
-            "is_mismatch": isMismatchAffected,
-            "notes": notesText,
-        }
+        if isRoot and parentIssue != "NA":
+            QtWidgets.QMessageBox.warning(
+                self, "Warning", "cannot be root and have a parent"
+            )
+            return
+
+        if not isRoot and parentIssue == "NA":
+            QtWidgets.QMessageBox.warning(
+                self, "Warning", "cannot not be root and have no parent"
+            )
+            return
+
+        for location in locations:
+            issue = Issue.generate(
+                location,
+                operationText,
+                typeText,
+                issueText,
+                parentIssue,
+                isRoot,
+                isMismatchAffected,
+                notesText,
+            )
+            self.on_append_issue_table.emit(issue.get_dict())
+            self.on_append_issue.emit(issue)
+
+        self.on_append_issue_ids.emit()
 
         self.grid.clear()
         self.isRootCheckbox.setChecked(False)
         self.isMismatchCheckbox.setChecked(False)
         self.parentIssueCombo.setCurrentText("NA")
         self.notesEdit.clear()
-
-        print(data)

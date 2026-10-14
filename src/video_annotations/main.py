@@ -19,6 +19,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow
 
 from video_annotations.gui.widgets.video_widget import VideoFrameWidget
 from video_annotations.gui.widgets.input_widget import InputWidget
+from video_annotations.gui.widgets.table_widget import DictTableWidget
 from video_annotations.gui.viewmodels.input_viewmodel import InputViewModel
 
 
@@ -33,16 +34,22 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central_widget)
 
         # 2. Create the layout and assign it to the central widget
-        layout = QtWidgets.QHBoxLayout(central_widget)
+        layout = QtWidgets.QGridLayout(central_widget)
 
         # 3. Initialize your custom widgets
         self.videoFrameWidget = VideoFrameWidget()
         self.inputViewModel = InputViewModel()
         self.inputWidget = InputWidget(self.inputViewModel)
+        self.issueTable = DictTableWidget()
+        self.inputWidget.on_append_issue_table.connect(self.issueTable.append_data)
+        self.issueTable.id_clicked.connect(
+            self.inputWidget.parentIssueCombo.setCurrentText
+        )
 
         # 4. Add them to the layout
-        layout.addWidget(self.videoFrameWidget)
-        layout.addWidget(self.inputWidget)
+        layout.addWidget(self.videoFrameWidget, 0, 0)
+        layout.addWidget(self.inputWidget, 0, 1)
+        layout.addWidget(self.issueTable, 1, 0, 2, 0)
 
 
 if __name__ == "__main__":
