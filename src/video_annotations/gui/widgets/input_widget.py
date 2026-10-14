@@ -76,11 +76,15 @@ class InputWidget(QtWidgets.QWidget):
         self.issueButton = QtWidgets.QPushButton("+")
         self.issueButton.clicked.connect(self.append_issue)
         self.parentIssueCombo = QtWidgets.QComboBox()
+        self.parentIssueCombo.addItems(["NA"])
 
         self.isRootCheckbox = QtWidgets.QCheckBox("is_root")
         self.isMismatchCheckbox = QtWidgets.QCheckBox("is_affected_by_mismatch")
-        self.text_edit = QtWidgets.QPlainTextEdit(self)
-        self.text_edit.setPlaceholderText("Type your notes here...")
+        self.notesEdit = QtWidgets.QPlainTextEdit(self)
+        self.notesEdit.setPlaceholderText("Type your notes here...")
+
+        self.submitIssue = QtWidgets.QPushButton("Submit Issue")
+        self.submitIssue.clicked.connect(self.submit_issue)
 
         issueLayout = QtWidgets.QHBoxLayout()
         issueLayout.addWidget(self.issueButton)
@@ -92,8 +96,9 @@ class InputWidget(QtWidgets.QWidget):
         formLayout.addRow("parent-issue: ", self.parentIssueCombo)
         formLayout.addRow("", self.isRootCheckbox)
         formLayout.addRow("", self.isMismatchCheckbox)
-        formLayout.addRow("notes: ", self.text_edit)
+        formLayout.addRow("notes: ", self.notesEdit)
         layout.addLayout(formLayout)
+        layout.addWidget(self.submitIssue)
 
         self.setLayout(layout)
 
@@ -109,13 +114,21 @@ class InputWidget(QtWidgets.QWidget):
         self.allIssuesMap = allIssuesMap
         self.set_issue_combo(self.operationCombo.currentText())
 
-    def set_issue_combo(self, operationText):
-        self.issueCombo.clear()
-        try:
+    def get_proper_operation_text(self, operationText):
+        if operationText != "cells-le-check":
             if "cell" in operationText:
                 operationText = "cells-dispensed"
             elif "le" in operationText:
                 operationText = "le-dispensed"
+
+        print("OPS : ", operationText)
+
+        return operationText
+
+    def set_issue_combo(self, operationText):
+        self.issueCombo.clear()
+        try:
+            operationText = self.get_proper_operation_text(operationText)
             self.issueCombo.addItems(self.allIssuesMap[operationText])
         except KeyError:
             print("key doesnt exist")
@@ -128,10 +141,7 @@ class InputWidget(QtWidgets.QWidget):
             issue = dialog.get_issue_text()
 
             operationText = self.operationCombo.currentText()
-            if "cell" in operationText:
-                operationText = "cells-dispensed"
-            elif "le" in operationText:
-                operationText = "le-dispensed"
+            operationText = self.get_proper_operation_text(operationText)
 
             existingIssues = self.allIssuesMap[operationText]
             if issue:
@@ -140,3 +150,33 @@ class InputWidget(QtWidgets.QWidget):
                     self.on_append_issue.emit(issue, operationText)
                 else:
                     print("already exists")
+
+    def submit_issue(self):
+        locations = self.grid.get_checked_cells()
+        operationText = self.operationCombo.currentText()
+        operationText = self.get_proper_operation_text(operationText)
+        typeText = self.dropletTypeCombo.currentText()
+        issueText = self.issueCombo.currentText()
+        parentIssue = self.parentIssueCombo.currentText()
+        isRoot = self.isRootCheckbox.isChecked()
+        isMismatchAffected = self.isMismatchCheckbox.isChecked()
+        notesText = self.notesEdit.toPlainText()
+
+        data = {
+            "locations": locations,
+            "operation": operationText,
+            "type": typeText,
+            "issue": issueText,
+            "parent-issue": parentIssue,
+            "is_root": isRoot,
+            "is_mismatch": isMismatchAffected,
+            "notes": notesText,
+        }
+
+        self.grid.clear()
+        self.isRootCheckbox.setChecked(False)
+        self.isMismatchCheckbox.setChecked(False)
+        self.parentIssueCombo.setCurrentText("NA")
+        self.notesEdit.clear()
+
+        print(data)

@@ -1,4 +1,9 @@
 videoStepFrameMap = {
+    "cells-le-check": {
+        "step": 3,
+        "frame": 120,
+        "highlight": True,
+    },
     "cell-row-1": {
         "step": 65,
         "frame": 633,
