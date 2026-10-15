@@ -42,14 +42,24 @@ class MainWindow(QMainWindow):
         self.inputViewModel = InputViewModel()
         self.inputWidget = InputWidget(self.inputViewModel)
         self.issueTable = DictTableWidget()
+        self.issueTable.row_deleted.connect(self.inputViewModel.delete_issue)
+        self.inputViewModel.on_issue_deleted_from_vm.connect(
+            self.issueTable.delete_row_by_id
+        )
         self.inputWidget.on_append_issue_table.connect(self.issueTable.append_data)
         self.issueTable.id_clicked.connect(
             self.inputWidget.parentIssueCombo.setCurrentText
         )
         self.graphControlWidget = GraphControllerWidget(self.inputViewModel)
         self.inputWidget.on_append_issue_ids.connect(self.graphControlWidget.reload)
+        self.inputViewModel.on_issue_deleted_from_vm.connect(
+            self.graphControlWidget.reload
+        )
         self.graphControlWidget.graph.nodeClicked.connect(
             self.inputWidget.parentIssueCombo.setCurrentText
+        )
+        self.graphControlWidget.graph.nodeClicked.connect(
+            self.issueTable.select_row_by_id
         )
 
         # 4. Add them to the layout

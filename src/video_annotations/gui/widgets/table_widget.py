@@ -1,4 +1,6 @@
 from PySide6.QtWidgets import (
+    QHeaderView,
+    QPushButton,
     QTableWidget,
     QTableWidgetItem,
 )
@@ -8,13 +10,19 @@ from PySide6.QtCore import Signal, Qt
 class DictTableWidget(QTableWidget):
     """A general-purpose QTableWidget that works with a list of dictionaries,
     using dictionary keys as column headers.
+
+    Every row gets a delete button in a trailing column (one row is deleted
+    per click). Pass deletable=False to hide the buttons.
     """
 
     id_clicked = Signal(str)
+    # Emitted just before a row is removed: (row_index, row_data_as_dict)
+    row_deleted = Signal(dict)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, deletable: bool = True):
         super().__init__(parent)
         self._headers = []
+        self._deletable = deletable
 
         # Connect the built-in cell click signal to our internal handler
         self.cellClicked.connect(self._on_cell_clicked)
@@ -32,6 +40,84 @@ class DictTableWidget(QTableWidget):
             # Emit the custom signal with the cell's value
             self.id_clicked.emit(val)
 
+    # ------------------------------------------------------------------
+    # Row deletion
+    # ------------------------------------------------------------------
+    def _delete_col(self) -> int:
+        """Column index of the delete buttons (right after the data columns)."""
+        return len(self._headers)
+
+    def _make_delete_button(self) -> QPushButton:
+        btn = QPushButton("✕")
+        btn.setToolTip("Delete this row")
+        btn.setCursor(Qt.PointingHandCursor)
+        btn.setFixedWidth(28)
+        btn.clicked.connect(lambda _checked=False, b=btn: self._on_delete_clicked(b))
+        return btn
+
+    def _on_delete_clicked(self, button: QPushButton):
+        """Works out which row the clicked button currently sits in.
+        (Row indexes shift after deletions, so we look it up at click time.)"""
+        row = self.indexAt(button.pos()).row()
+        self.delete_row(row)
+
+    def delete_row(self, row: int) -> bool:
+        """Deletes a single row by index. Returns True if a row was removed."""
+        if not (0 <= row < self.rowCount()):
+            return False
+        rowData = self._row_to_dict(row)
+        self.removeRow(row)
+        self.row_deleted.emit(rowData)
+        return True
+
+    def delete_row_by_id(self, targetIssueID: str) -> bool:
+        """Deletes a single row by issue id. Returns True if a row was removed."""
+        targetRow = None
+        for row in range(self.rowCount()):
+            issueID = self.item(row, self.idCol).text()
+            if issueID == targetIssueID:
+                targetRow = row
+
+        if targetRow:
+            self.removeRow(targetRow)
+            return True
+
+        return False
+
+    def select_row_by_id(self, targetIssueID: str) -> bool:
+        targetRow = None
+        for row in range(self.rowCount()):
+            issueID = self.item(row, self.idCol).text()
+            if issueID == targetIssueID:
+                targetRow = row
+                print(targetRow)
+
+        if targetRow is not None:
+            self.selectRow(targetRow)
+
+    def _row_to_dict(self, row: int) -> dict:
+        """Returns the data cells of a single row as a dictionary."""
+        row_dict = {}
+        for col, header in enumerate(self._headers):
+            item = self.item(row, col)
+            row_dict[str(header)] = item.text() if item else ""
+        return row_dict
+
+    # ------------------------------------------------------------------
+    # Data loading
+    # ------------------------------------------------------------------
+    def _setup_columns(self):
+        """Creates the data columns plus the trailing delete-button column."""
+        labels = [str(h) for h in self._headers]
+        if self._deletable:
+            labels.append("")
+        self.setColumnCount(len(labels))
+        self.setHorizontalHeaderLabels(labels)
+        if self._deletable:
+            self.horizontalHeader().setSectionResizeMode(
+                self._delete_col(), QHeaderView.ResizeToContents
+            )
+
     def load_data(self, data: list[dict]):
         """Clears existing data and loads a new list of dictionaries into the table."""
         self.clear_table()
@@ -42,8 +128,13 @@ class DictTableWidget(QTableWidget):
         # Extract headers from the keys of the first dictionary
         self._headers = list(data[0].keys())
 
-        self.setColumnCount(len(self._headers))
-        self.setHorizontalHeaderLabels([str(h) for h in self._headers])
+        # get col idx of "id"
+        try:
+            self.idCol = self._headers.index("id")
+        except ValueError:
+            self.idCol = -1  # "id" was not found in the list
+
+        self._setup_columns()
         self.setRowCount(len(data))
 
         for row_idx, row_dict in enumerate(data):
@@ -65,8 +156,11 @@ class DictTableWidget(QTableWidget):
         # If table is currently empty, initialize headers from the incoming data
         if self.columnCount() == 0 and rows_to_add:
             self._headers = list(rows_to_add[0].keys())
-            self.setColumnCount(len(self._headers))
-            self.setHorizontalHeaderLabels([str(h) for h in self._headers])
+            try:
+                self.idCol = self._headers.index("id")
+            except ValueError:
+                self.idCol = -1  # "id" was not found in the list
+            self._setup_columns()
 
         # Insert rows at the end
         start_row = self.rowCount()
@@ -85,6 +179,9 @@ class DictTableWidget(QTableWidget):
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
             self.setItem(row_idx, col_idx, item)
 
+        if self._deletable:
+            self.setCellWidget(row_idx, self._delete_col(), self._make_delete_button())
+
     def clear_table(self):
         """Clears the table contents, headers, rows, and columns."""
         super().clear()
@@ -94,22 +191,6 @@ class DictTableWidget(QTableWidget):
 
     def get_data(self) -> list[dict]:
         """Retrieves the current table contents (including any user edits)
-        as a list of dictionaries.
+        as a list of dictionaries. The delete-button column is not included.
         """
-        data = []
-        row_count = self.rowCount()
-        col_count = self.columnCount()
-
-        # Fetch current headers from the table columns
-        headers = [self.horizontalHeaderItem(i).text() for i in range(col_count)]
-        if not headers:
-            return []
-
-        for row_idx in range(row_count):
-            row_dict = {}
-            for col_idx, header in enumerate(headers):
-                item = self.item(row_idx, col_idx)
-                row_dict[header] = item.text() if item else ""
-            data.append(row_dict)
-
-        return data
+        return [self._row_to_dict(row) for row in range(self.rowCount())]

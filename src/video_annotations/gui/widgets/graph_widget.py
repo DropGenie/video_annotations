@@ -60,11 +60,18 @@ class EdgeItem(QGraphicsLineItem):
 
 
 class NodeItem(QGraphicsEllipseItem):
-    NORMAL = QColor("#4f8ef7")
-    ROOT = QColor("#f59e42")
-    HOVER = QColor("#7aa9ff")
+    NORMAL = QColor("#5C5CFF")
+    ROOT = QColor("#FF5C5C")
+    HOVER = QColor("#5CFF5C")
 
-    def __init__(self, node_id: str, label: str, graph: "GraphWidget", is_root=False):
+    def __init__(
+        self,
+        node_id: str,
+        label: str,
+        graph: "GraphWidget",
+        is_root=False,
+        base_color="#1d3557",
+    ):
         r = NODE_RADIUS
         super().__init__(-r, -r, 2 * r, 2 * r)
         self.node_id = node_id
@@ -74,10 +81,18 @@ class NodeItem(QGraphicsEllipseItem):
         self.edges: list[EdgeItem] = []
         self._press_scene_pos = QPointF()
         self._last_pos = QPointF(0, 0)
-        self._base_color = self.ROOT if is_root else self.NORMAL
+        self._base_color = base_color
 
         self.setBrush(QBrush(self._base_color))
-        self.setPen(QPen(QColor("#1d3557"), 2))
+
+        # Store border properties and set the pen
+        border_color = self.ROOT if is_root else self.NORMAL
+        self._border_color = (
+            QColor(border_color) if isinstance(border_color, str) else border_color
+        )
+        self._border_width = 5
+        self.setPen(QPen(self._border_color, self._border_width))
+
         self.setZValue(1)
         self.setAcceptHoverEvents(True)
         self.setFlags(
@@ -88,7 +103,7 @@ class NodeItem(QGraphicsEllipseItem):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
         self._text = QGraphicsSimpleTextItem(label, self)
-        self._text.setBrush(QBrush(Qt.GlobalColor.white))
+        self._text.setBrush(QBrush("#2B2B2B"))
         font = QFont()
         font.setBold(True)
         self._text.setFont(font)
@@ -173,7 +188,15 @@ class GraphWidget(QGraphicsView):
         self._anim.valueChanged.connect(self._on_anim_value)
 
     # --- public API ---------------------------------------------------
-    def add_node(self, node_id, label=None, parent=None, pos=None, relayout=True):
+    def add_node(
+        self,
+        node_id,
+        label=None,
+        parent=None,
+        pos=None,
+        relayout=True,
+        base_color="black",
+    ):
         """Add a node. `parent=None` creates a new root node.
 
         `pos` (QPointF) places it explicitly. `relayout=False` skips the
@@ -183,12 +206,17 @@ class GraphWidget(QGraphicsView):
             raise ValueError(f"Node '{node_id}' already exists")
         parent_item = None
         if parent is not None:
-            print(parent, self._nodes)
             if parent not in self._nodes:
                 raise KeyError(f"Parent '{parent}' does not exist")
             parent_item = self._nodes[parent]
 
-        node = NodeItem(node_id, label or node_id, self, is_root=parent_item is None)
+        node = NodeItem(
+            node_id,
+            label or node_id,
+            self,
+            is_root=parent_item is None,
+            base_color=base_color,
+        )
         self._scene.addItem(node)
         self._nodes[node_id] = node
 
@@ -402,24 +430,24 @@ class GraphControllerWidget(QWidget):
     def on_node_clicked(self, node_id: str):
         self.status.setText(f"Clicked node: {node_id}")
 
-    def add_child(self, idStr, parentID):
-        self.graph.add_node(idStr, idStr[:6], parent=parentID)
+    def add_child(self, idStr, parentID, base_color):
+        self.graph.add_node(idStr, idStr[:6], parent=parentID, base_color=base_color)
 
-    def add_root(self, idStr):
-        self.graph.add_node(idStr, idStr[:6])
+    def add_root(self, idStr, base_color):
+        self.graph.add_node(idStr, idStr[:6], base_color=base_color)
         self.status.setText(f"Added root: {idStr}")
 
     def reload(self):
         self.graph.clear_graph()
-        for issue in self.vm.issues:
+        for id, issue in self.vm.issues.items():
             if issue.is_root:
-                self.add_root(issue.id)
+                self.add_root(issue.id, issue.color)
 
-        for issue in self.vm.issues:
+        for id, issue in self.vm.issues.items():
             if not issue.is_root:
-                self.add_child(issue.id, issue.parent_id)
+                self.add_child(issue.id, issue.parent_issue.id, issue.color)
 
-        self.graph.layout(animated=True, fit=True)
+        self.graph.layout(animated=False, fit=True)
 
     # def delete_selected(self):
     #     self.graph.remove_node(self.selected)

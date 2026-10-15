@@ -133,8 +133,6 @@ class InputWidget(QtWidgets.QWidget):
             elif "le" in operationText:
                 operationText = "le-dispensed"
 
-        print("OPS : ", operationText)
-
         return operationText
 
     def set_issue_combo(self, operationText):
@@ -173,18 +171,18 @@ class InputWidget(QtWidgets.QWidget):
         operationText = self.get_proper_operation_text(operationText)
         typeText = self.dropletTypeCombo.currentText()
         issueText = self.issueCombo.currentText()
-        parentIssue = self.parentIssueCombo.currentText()
+        parentIssueID = self.parentIssueCombo.currentText()
         isRoot = self.isRootCheckbox.isChecked()
         isMismatchAffected = self.isMismatchCheckbox.isChecked()
         notesText = self.notesEdit.toPlainText()
 
-        if isRoot and parentIssue != "NA":
+        if isRoot and parentIssueID != "NA":
             QtWidgets.QMessageBox.warning(
                 self, "Warning", "cannot be root and have a parent"
             )
             return
 
-        if not isRoot and parentIssue == "NA":
+        if not isRoot and parentIssueID == "NA":
             QtWidgets.QMessageBox.warning(
                 self, "Warning", "cannot not be root and have no parent"
             )
@@ -192,17 +190,21 @@ class InputWidget(QtWidgets.QWidget):
 
         for location in locations:
             issue = Issue.generate(
+                location[0],
                 location,
                 operationText,
                 typeText,
                 issueText,
-                parentIssue,
+                None if parentIssueID == "NA" else self.vm.issues[parentIssueID],
                 isRoot,
                 isMismatchAffected,
                 notesText,
             )
             self.on_append_issue_table.emit(issue.get_dict())
             self.on_append_issue.emit(issue)
+
+            if parentIssueID != "NA":
+                self.vm.append_children(self.vm.issues[parentIssueID], issue)
 
         self.on_append_issue_ids.emit()
 
