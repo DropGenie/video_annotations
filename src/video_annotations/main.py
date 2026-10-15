@@ -52,7 +52,7 @@ class MainWindow(QMainWindow):
         )
         self.graphControlWidget = GraphControllerWidget(self.inputViewModel)
         self.inputWidget.on_append_issue_ids.connect(self.graphControlWidget.reload)
-        self.inputViewModel.on_issue_deleted_from_vm.connect(
+        self.inputViewModel.on_all_issues_deleted_from_vm.connect(
             self.graphControlWidget.reload
         )
         self.graphControlWidget.graph.nodeClicked.connect(

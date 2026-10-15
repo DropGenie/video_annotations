@@ -9,6 +9,7 @@ class InputViewModel(QtCore.QObject):
     on_issue_combo_downloaded = QtCore.Signal(dict)
     on_get_issue_ids = QtCore.Signal(list)
     on_issue_deleted_from_vm = QtCore.Signal(str)
+    on_all_issues_deleted_from_vm = QtCore.Signal()
 
     def __init__(self):
         super().__init__()
@@ -44,24 +45,32 @@ class InputViewModel(QtCore.QObject):
         self.issues[parentIssue.id].children_issues.append(childIssue)
 
     def delete_issue(self, issueDictData):
-        issueID = issueDictData["id"]
+        # 1. Define a helper function to handle the recursion internally
+        def _recursive_delete(data):
+            issueID = data["id"]
 
-        # Guard clause: check if the issue actually exists to prevent KeyError
-        if issueID not in self.issues:
-            return
+            # Guard clause: check if the issue actually exists to prevent KeyError
+            if issueID not in self.issues:
+                return
 
-        issue = self.issues[issueID]
+            issue = self.issues[issueID]
 
-        # Create a list copy of children to safely iterate without mutation issues
-        children = list(issue.children_issues)
+            # Create a list copy of children to safely iterate without mutation issues
+            children = list(issue.children_issues)
 
-        # Recursively delete all children first
-        for child in children:
-            # Assuming child is an object with an 'id' attribute:
-            self.delete_issue(child.get_dict())
+            # Recursively delete all children first
+            for child in children:
+                _recursive_delete(child.get_dict())
 
-        # Finally, delete the target issue itself
-        print(f"DELETING VM ->{issueID}")
-        del self.issues[issueID]
-        self.on_issue_deleted_from_vm.emit(issueID)
+            # Finally, delete the target issue itself
+            print(f"DELETING VM ->{issueID}")
+            self.on_issue_deleted_from_vm.emit(issueID)
+            del self.issues[issueID]
+
+        # 2. Trigger the recursion starting from the root item
+        _recursive_delete(issueDictData)
+
+        # 3. 🚀 THIS CODE ONLY RUNS ONCE when the entire recursive tree is completely finished!
+        print("Entire issue tree deletion completed!")
         self.get_all_issues_id()
+        self.on_all_issues_deleted_from_vm.emit()

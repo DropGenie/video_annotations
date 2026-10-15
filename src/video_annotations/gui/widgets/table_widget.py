@@ -78,7 +78,7 @@ class DictTableWidget(QTableWidget):
             if issueID == targetIssueID:
                 targetRow = row
 
-        if targetRow:
+        if targetRow is not None:
             self.removeRow(targetRow)
             return True
 
