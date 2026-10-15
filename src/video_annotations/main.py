@@ -20,6 +20,7 @@ from PySide6.QtWidgets import QApplication, QMainWindow
 from video_annotations.gui.widgets.video_widget import VideoFrameWidget
 from video_annotations.gui.widgets.input_widget import InputWidget
 from video_annotations.gui.widgets.table_widget import DictTableWidget
+from video_annotations.gui.widgets.graph_widget import GraphControllerWidget
 from video_annotations.gui.viewmodels.input_viewmodel import InputViewModel
 
 
@@ -45,11 +46,14 @@ class MainWindow(QMainWindow):
         self.issueTable.id_clicked.connect(
             self.inputWidget.parentIssueCombo.setCurrentText
         )
+        self.graphControlWidget = GraphControllerWidget(self.inputViewModel)
+        self.inputWidget.on_append_issue_ids.connect(self.graphControlWidget.reload)
 
         # 4. Add them to the layout
         layout.addWidget(self.videoFrameWidget, 0, 0)
         layout.addWidget(self.inputWidget, 0, 1)
-        layout.addWidget(self.issueTable, 1, 0, 2, 0)
+        layout.addWidget(self.issueTable, 1, 0)
+        layout.addWidget(self.graphControlWidget, 1, 1)
 
 
 if __name__ == "__main__":
