@@ -1,3 +1,4 @@
+from os import pardir
 from typing import Callable, Optional
 from PySide6 import QtCore
 
@@ -15,6 +16,7 @@ class InputViewModel(QtCore.QObject):
         super().__init__()
         self.sdm = SupabaseDataManager()
         self.issues: dict[str, Issue] = {}
+        self.rootIssues: list[Issue] = []  # ordered left -> right
 
     def get_all_issues_options(self):
         data = self.sdm.download_drop_down_data()
@@ -31,6 +33,8 @@ class InputViewModel(QtCore.QObject):
 
     def append_issue(self, issue):
         self.issues[issue.id] = issue
+        if issue.is_root:
+            self.rootIssues.append(issue)
 
     def get_all_issues_id(self):
         issueIds = []
@@ -74,3 +78,41 @@ class InputViewModel(QtCore.QObject):
         print("Entire issue tree deletion completed!")
         self.get_all_issues_id()
         self.on_all_issues_deleted_from_vm.emit()
+
+    def generate_hard_failure_data(self):
+        def _recursive_visit(data, locations, hardFailures, parentIssue):
+            issueID = data["id"]
+
+            # Guard clause: check if the issue actually exists to prevent KeyError
+            if issueID not in self.issues:
+                return
+
+            issue = self.issues[issueID]
+
+            # Create a list copy of children to safely iterate without mutation issues
+            children = list(issue.children_issues)
+
+            # Recursively delete all children first
+            for child in children:
+                _recursive_visit(child.get_dict(), locations, hardFailures, parentIssue)
+
+            # Finally, get the location
+            if data["droplet_id"] not in locations:
+                locations.append(data["droplet_id"])
+
+            if data["droplet_id"] not in hardFailures:
+                if data["high_level_operation"] in [
+                    "row-1-2-3-formed",
+                    "row-4-5-6-formed",
+                    "offloaded",
+                ]:
+                    hardFailures.append([data["droplet_id"], parentIssue.issue_type])
+
+        hardFailures = []
+        locations = []
+        for rootIssue in self.rootIssues:
+            _recursive_visit(rootIssue.get_dict(), locations, hardFailures, rootIssue)
+
+        print("locations", "->", locations)
+        print("hard failures", "->", hardFailures)
+        return locations

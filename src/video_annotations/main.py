@@ -39,10 +39,10 @@ class MainWindow(QMainWindow):
         layout = QtWidgets.QGridLayout(central_widget)
 
         # 3. Initialize your custom widgets
-        self.videoFrameWidget = VideoFrameWidget()
         self.inputViewModel = InputViewModel()
         self.inputWidget = InputWidget(self.inputViewModel)
         self.issueTable = DictTableWidget()
+        self.videoFrameWidget = VideoFrameWidget(self.inputWidget)
 
         # ... (all your existing signal/slot connections remain the same) ...
         self.issueTable.row_deleted.connect(self.inputViewModel.delete_issue)

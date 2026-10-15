@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from video_annotations.gui.widgets.input_widget import InputWidget
 from video_annotations.utils.video_step_frame_map import videoStepFrameMap
 
 VIDEO_EXTENSIONS = (
@@ -254,8 +255,9 @@ class VideoFrameWidget(QWidget):
     frameChanged = Signal(int)  # emitted whenever the displayed frame changes
     videoLoaded = Signal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, inputWidget, parent=None):
         super().__init__(parent)
+        self.inputWidget = inputWidget
         self.setAcceptDrops(True)
         self.setWindowTitle("Video Frame Viewer")
         self.resize(900, 650)
@@ -314,6 +316,8 @@ class VideoFrameWidget(QWidget):
         controls.addSpacing(12)
         controls.addWidget(self.time_label)
 
+        self.checkpoint_label = QLabel("")
+
         checkpoints = QVBoxLayout()
         self.checkpointsContainer = []
         for checkpointLabel, checkpoint in videoStepFrameMap.items():
@@ -327,6 +331,16 @@ class VideoFrameWidget(QWidget):
 
             # Use default arguments (f=target_frame) to "capture" the value right now
             button.clicked.connect(lambda checked=False, f=target_frame: self.seek(f))
+            button.clicked.connect(
+                lambda checked=False, f=checkpointLabel: (
+                    self.inputWidget.set_operation_combo(f)
+                )
+            )
+            button.clicked.connect(
+                lambda checked=False, f=checkpointLabel: self.checkpoint_label.setText(
+                    f
+                )
+            )
             checkpoints.addWidget(button)
             self.checkpointsContainer.append(button)
 
@@ -344,6 +358,7 @@ class VideoFrameWidget(QWidget):
         layout.addWidget(self.slider, 1, 0)
         layout.addLayout(controls, 2, 0)
         layout.addWidget(self.info_label, 3, 0)
+        layout.addWidget(self.checkpoint_label, 3, 1)
         layout.addWidget(self.zoom_info_label, 4, 0)
         layout.addWidget(self.toggleTableButton, 4, 1)
         layout.addLayout(checkpoints, 0, 1)

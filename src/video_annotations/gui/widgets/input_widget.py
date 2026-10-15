@@ -73,9 +73,7 @@ class InputWidget(QtWidgets.QWidget):
 
         formLayout = QtWidgets.QFormLayout()
         self.dropletTypeCombo = QtWidgets.QComboBox()
-        self.dropletTypeCombo.addItems(
-            ["loading", "cell", "left-LE", "right-LE", "tri-drop"]
-        )
+        self.dropletTypeCombo.addItems(["loading", "cell", "LE", "tri-drop"])
         self.issueCombo = QtWidgets.QComboBox()
         self.issueButton = QtWidgets.QPushButton("+")
         self.issueButton.clicked.connect(self.append_issue_option)
@@ -87,9 +85,14 @@ class InputWidget(QtWidgets.QWidget):
         self.isMismatchCheckbox = QtWidgets.QCheckBox("is_affected_by_mismatch")
         self.notesEdit = QtWidgets.QPlainTextEdit(self)
         self.notesEdit.setPlaceholderText("Type your notes here...")
+        self.stepSpin = QtWidgets.QSpinBox()
+        self.stepSpin.setRange(1, 10000)
 
         self.submitIssue = QtWidgets.QPushButton("Submit Issue")
         self.submitIssue.clicked.connect(self.submit_issue)
+
+        self.generateHardFailures = QtWidgets.QPushButton("Generate Hard Failures")
+        self.generateHardFailures.clicked.connect(self.vm.generate_hard_failure_data)
 
         issueLayout = QtWidgets.QHBoxLayout()
         issueLayout.addWidget(self.issueButton)
@@ -99,13 +102,18 @@ class InputWidget(QtWidgets.QWidget):
         formLayout.addRow("operation: ", self.operationCombo)
         formLayout.addRow("issue: ", issueLayout)
         formLayout.addRow("parent-issue: ", self.parentIssueCombo)
+        formLayout.addRow("step", self.stepSpin)
         formLayout.addRow("", self.isRootCheckbox)
         formLayout.addRow("", self.isMismatchCheckbox)
         formLayout.addRow("notes: ", self.notesEdit)
         layout.addLayout(formLayout)
         layout.addWidget(self.submitIssue)
+        layout.addWidget(self.generateHardFailures)
 
         self.setLayout(layout)
+
+    def set_operation_combo(self, frameTitle):
+        self.operationCombo.setCurrentText(frameTitle)
 
     def on_is_root_toggled(self, checked: bool):
         if checked:
@@ -139,7 +147,7 @@ class InputWidget(QtWidgets.QWidget):
         self.issueCombo.clear()
         try:
             operationText = self.get_proper_operation_text(operationText)
-            self.issueCombo.addItems(self.allIssuesMap[operationText])
+            self.issueCombo.addItems(self.allIssuesMap[operationText] + ["parent"])
         except KeyError:
             print("key doesnt exist")
 
@@ -175,6 +183,7 @@ class InputWidget(QtWidgets.QWidget):
         isRoot = self.isRootCheckbox.isChecked()
         isMismatchAffected = self.isMismatchCheckbox.isChecked()
         notesText = self.notesEdit.toPlainText()
+        stepNum = self.stepSpin.value()
 
         if isRoot and parentIssueID != "NA":
             QtWidgets.QMessageBox.warning(
@@ -199,6 +208,7 @@ class InputWidget(QtWidgets.QWidget):
                 isRoot,
                 isMismatchAffected,
                 notesText,
+                stepNum,
             )
             self.on_append_issue_table.emit(issue.get_dict())
             self.on_append_issue.emit(issue)

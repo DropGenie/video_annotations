@@ -31,6 +31,7 @@ class Issue:
     caused_by_mismatch: bool
     notes: str
     color: str
+    step: int
 
     @classmethod
     def generate(
@@ -44,6 +45,7 @@ class Issue:
         is_root,
         caused_by_mismatch,
         notes,
+        step,
     ):
         return cls(
             id=f"{family}-{str(secrets.token_hex(4))}",
@@ -58,6 +60,7 @@ class Issue:
             notes=notes,
             color=COLOR_MAP[family],
             children_issues=[],
+            step=step,
         )
 
     def get_dict(self):
@@ -72,4 +75,5 @@ class Issue:
             "is_root": self.is_root,
             "caused_by_mismatch": self.caused_by_mismatch,
             "notes": self.notes,
+            "step": self.step,
         }

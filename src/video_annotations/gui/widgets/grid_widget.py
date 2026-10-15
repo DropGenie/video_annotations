@@ -85,7 +85,7 @@ class SelectableGrid(QtWidgets.QWidget):
                         break  # Stop looping once we found the clicked button
 
     def generate_grid(self):
-        rows = 6
+        rows = 7
         collumns = len(self.headers)
 
         grid = QtWidgets.QWidget()
@@ -98,7 +98,11 @@ class SelectableGrid(QtWidgets.QWidget):
 
         # creating the buttons
         for row in range(rows):
-            rowHeaderText = QtWidgets.QLabel(str(row + 1))
+            if row == 6:
+                rowHeaderText = QtWidgets.QLabel("L")
+            else:
+                rowHeaderText = QtWidgets.QLabel(str(row + 1))
+
             rowHeaderText.setAlignment(QtCore.Qt.AlignCenter)
             layout.addWidget(rowHeaderText, row + 1, 0)
             for collumn in range(collumns):
@@ -112,12 +116,16 @@ class SelectableGrid(QtWidgets.QWidget):
                 button.setAttribute(
                     QtCore.Qt.WidgetAttribute.WA_TransparentForMouseEvents, True
                 )
-                button.setProperty("location", f"{self.headers[collumn]}{row + 1}")
+                if row == 6:
+                    location = f"{self.headers[collumn]}L"
+                else:
+                    location = f"{self.headers[collumn]}{row + 1}"
+
+                button.setProperty("location", location)
                 button.setCheckable(True)
                 button.setFixedSize(20, 20)
                 layout.addWidget(button, row + 1, collumn + 1)
 
-                location = f"{self.headers[collumn]}{row + 1}"
                 self.buttonMap[location] = {
                     "button": button,
                     "used": False,
