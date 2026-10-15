@@ -337,12 +337,15 @@ class VideoFrameWidget(QWidget):
         )
         self.zoom_info_label.setStyleSheet("color: gray;")
 
+        self.toggleTableButton = QPushButton("Hide Table")
+
         layout = QGridLayout(self)
         layout.addWidget(self.display, 0, 0)
         layout.addWidget(self.slider, 1, 0)
         layout.addLayout(controls, 2, 0)
         layout.addWidget(self.info_label, 3, 0)
         layout.addWidget(self.zoom_info_label, 4, 0)
+        layout.addWidget(self.toggleTableButton, 4, 1)
         layout.addLayout(checkpoints, 0, 1)
 
     def _build_shortcuts(self):

@@ -16,6 +16,7 @@ reliably to an exact frame.)
 import sys
 from PySide6 import QtWidgets
 from PySide6.QtWidgets import QApplication, QMainWindow
+from PySide6.QtCore import Qt
 
 from video_annotations.gui.widgets.video_widget import VideoFrameWidget
 from video_annotations.gui.widgets.input_widget import InputWidget
@@ -42,6 +43,8 @@ class MainWindow(QMainWindow):
         self.inputViewModel = InputViewModel()
         self.inputWidget = InputWidget(self.inputViewModel)
         self.issueTable = DictTableWidget()
+
+        # ... (all your existing signal/slot connections remain the same) ...
         self.issueTable.row_deleted.connect(self.inputViewModel.delete_issue)
         self.inputViewModel.on_issue_deleted_from_vm.connect(
             self.issueTable.delete_row_by_id
@@ -62,11 +65,31 @@ class MainWindow(QMainWindow):
             self.issueTable.select_row_by_id
         )
 
+        left_splitter = QtWidgets.QSplitter(Qt.Vertical)
+        left_splitter.addWidget(self.videoFrameWidget)
+        left_splitter.addWidget(self.issueTable)
+
         # 4. Add them to the layout
-        layout.addWidget(self.videoFrameWidget, 0, 0)
+        layout.addWidget(left_splitter, 0, 0, 2, 1)  # spans 2 rows in col 0
         layout.addWidget(self.inputWidget, 0, 1)
-        layout.addWidget(self.issueTable, 1, 0)
         layout.addWidget(self.graphControlWidget, 1, 1)
+
+        # 5. Hook up a toggle signal/button (assuming inputWidget has or exposes a toggle button)
+        # If the button lives in inputWidget, you can connect it like this:
+        if hasattr(self.videoFrameWidget, "toggleTableButton"):
+            self.videoFrameWidget.toggleTableButton.clicked.connect(
+                self.toggle_issue_table
+            )
+
+    def toggle_issue_table(self):
+        """Toggle visibility of the issue table, causing the video frame to expand."""
+        is_visible = self.issueTable.isVisible()
+        self.issueTable.setVisible(not is_visible)
+
+        # Optional: update button text if desired
+        if hasattr(self.videoFrameWidget, "toggleTableButton"):
+            btn = self.videoFrameWidget.toggleTableButton
+            btn.setText("Show Table" if is_visible else "Hide Table")
 
 
 if __name__ == "__main__":
