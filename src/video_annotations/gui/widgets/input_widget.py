@@ -83,6 +83,7 @@ class InputWidget(QtWidgets.QWidget):
         self.parentIssueCombo.addItems(["NA"])
 
         self.isRootCheckbox = QtWidgets.QCheckBox("is_root")
+        self.isRootCheckbox.toggled.connect(self.on_is_root_toggled)
         self.isMismatchCheckbox = QtWidgets.QCheckBox("is_affected_by_mismatch")
         self.notesEdit = QtWidgets.QPlainTextEdit(self)
         self.notesEdit.setPlaceholderText("Type your notes here...")
@@ -105,6 +106,10 @@ class InputWidget(QtWidgets.QWidget):
         layout.addWidget(self.submitIssue)
 
         self.setLayout(layout)
+
+    def on_is_root_toggled(self, checked: bool):
+        if checked:
+            self.parentIssueCombo.setCurrentText("NA")
 
     def connect_signals(self):
         self.on_get_all_issues_options.connect(self.vm.get_all_issues_options)
@@ -142,7 +147,7 @@ class InputWidget(QtWidgets.QWidget):
 
     def set_parent_issue_combo(self, issueIds):
         self.parentIssueCombo.clear()
-        self.parentIssueCombo.addItems(issueIds)
+        self.parentIssueCombo.addItems(issueIds + ["NA"])
 
     def append_issue_option(self):
         data = [[self.issueCombo.itemText(i)] for i in range(self.issueCombo.count())]

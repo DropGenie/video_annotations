@@ -48,6 +48,9 @@ class MainWindow(QMainWindow):
         )
         self.graphControlWidget = GraphControllerWidget(self.inputViewModel)
         self.inputWidget.on_append_issue_ids.connect(self.graphControlWidget.reload)
+        self.graphControlWidget.graph.nodeClicked.connect(
+            self.inputWidget.parentIssueCombo.setCurrentText
+        )
 
         # 4. Add them to the layout
         layout.addWidget(self.videoFrameWidget, 0, 0)

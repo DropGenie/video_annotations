@@ -415,10 +415,11 @@ class GraphControllerWidget(QWidget):
             if issue.is_root:
                 self.add_root(issue.id)
 
-        print(self.graph.node_ids())
         for issue in self.vm.issues:
             if not issue.is_root:
                 self.add_child(issue.id, issue.parent_id)
+
+        self.graph.layout(animated=True, fit=True)
 
     # def delete_selected(self):
     #     self.graph.remove_node(self.selected)
