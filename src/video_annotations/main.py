@@ -18,6 +18,7 @@ from PySide6 import QtWidgets
 from PySide6.QtWidgets import QApplication, QMainWindow
 from PySide6.QtCore import Qt
 
+from video_annotations.utils.supabase_tools import SupabaseDataManager
 from video_annotations.gui.widgets.video_widget import VideoFrameWidget
 from video_annotations.gui.widgets.input_widget import InputWidget
 from video_annotations.gui.widgets.table_widget import DictTableWidget
@@ -46,6 +47,8 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Experiment Controller")
         self.setMinimumSize(1800, 1000)
 
+        self.sdm = SupabaseDataManager()
+
         # 1. Create a central widget container
         central_widget = QtWidgets.QWidget(self)
         self.setCentralWidget(central_widget)
@@ -59,8 +62,10 @@ class MainWindow(QMainWindow):
         self.issueTable = DictTableWidget()
         self.videoFrameWidget = VideoFrameWidget(self.inputWidget)
         self.hardFailureListWidget = HardFailureListWidget(self.inputViewModel)
+        self.submitButton = QtWidgets.QPushButton("Submit")
 
         # ... (all your existing signal/slot connections remain the same) ...
+        self.videoFrameWidget.videoLoaded.connect(self.inputWidget.chipIDEdit.setText)
         self.inputViewModel.on_hard_failures_generated.connect(
             self.hardFailureListWidget.load
         )
@@ -90,6 +95,7 @@ class MainWindow(QMainWindow):
         self.inputWidget.graphControlWidget.graph.nodeClicked.connect(
             lambda *args: self.inputWidget.isRootCheckbox.setChecked(False)
         )
+        self.submitButton.clicked.connect(self.submit)
 
         # 1. Create a horizontal splitter for the bottom row (issueTable + your new widget)
         bottom_splitter = QtWidgets.QSplitter(Qt.Horizontal)
@@ -106,8 +112,9 @@ class MainWindow(QMainWindow):
         splitter.setStyleSheet(splitter_style)
 
         # 4. Add them to the layout
-        layout.addWidget(splitter, 0, 0, 2, 1)  # spans 2 rows in col 0
-        layout.addWidget(self.inputWidget, 0, 1)
+        layout.addWidget(splitter, 0, 0, 1, 1)  # spans 2 rows in col 0
+        layout.addWidget(self.submitButton, 1, 0)
+        layout.addWidget(self.inputWidget, 0, 1, 2, 1)
 
         # 5. Hook up a toggle signal/button (assuming inputWidget has or exposes a toggle button)
         # If the button lives in inputWidget, you can connect it like this:
@@ -115,6 +122,12 @@ class MainWindow(QMainWindow):
             self.videoFrameWidget.toggleTableButton.clicked.connect(
                 self.toggle_issue_table
             )
+
+    def submit(self):
+        data = self.issueTable.get_data()
+        self.sdm.upload_data(data, "droplet-movement-issues-detailed")
+        data = self.hardFailureListWidget.get_data()
+        self.sdm.upload_data(data, "droplet-movement-hard-failures")
 
     def toggle_issue_table(self):
         """Toggle visibility of the issue table, causing the video frame to expand."""

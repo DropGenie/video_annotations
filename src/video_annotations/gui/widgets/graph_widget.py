@@ -445,7 +445,7 @@ class GraphControllerWidget(QWidget):
 
         for id, issue in self.vm.issues.items():
             if not issue.is_root:
-                self.add_child(issue.id, issue.parent_issue.id, issue.color)
+                self.add_child(issue.id, issue.parent_id, issue.color)
 
         self.graph.layout(animated=False, fit=True)
 

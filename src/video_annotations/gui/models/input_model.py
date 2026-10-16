@@ -20,12 +20,14 @@ COLOR_MAP = {
 @dataclass
 class Issue:
     id: str
+    run_id: str
+    chip_id: str
     family: str
     droplet_id: str
     high_level_operation: str
     droplet_type: str
     issue_type: str
-    parent_issue: str
+    parent_id: str
     children_issues: list
     is_root: bool
     caused_by_mismatch: bool
@@ -41,26 +43,30 @@ class Issue:
         high_level_operation,
         droplet_type,
         issue_type,
-        parent_issue,
+        parent_id,
         is_root,
         caused_by_mismatch,
         notes,
         step,
+        run_id,
+        chip_id,
     ):
         return cls(
-            id=f"{family}-{str(secrets.token_hex(4))}",
+            id=str(uuid.uuid4()),
             droplet_id=droplet_id,
             family=family,
             high_level_operation=high_level_operation,
             droplet_type=droplet_type,
             issue_type=issue_type,
-            parent_issue=parent_issue,
+            parent_id=parent_id,
             is_root=is_root,
             caused_by_mismatch=caused_by_mismatch,
             notes=notes,
             color=COLOR_MAP[family],
             children_issues=[],
             step=step,
+            run_id=run_id,
+            chip_id=chip_id,
         )
 
     def get_dict(self):
@@ -71,15 +77,17 @@ class Issue:
             "high_level_operation": self.high_level_operation,
             "droplet_type": self.droplet_type,
             "issue_type": self.issue_type,
-            "parent_issue": "NA" if self.parent_issue == None else self.parent_issue.id,
+            "parent_id": self.parent_id,
             "is_root": self.is_root,
             "caused_by_mismatch": self.caused_by_mismatch,
             "notes": self.notes,
             "step": self.step,
+            "run_id": self.run_id,
+            "chip_id": self.chip_id,
         }
         keyOrder = [
             "id",
-            "parent_issue",
+            "parent_id",
             "issue_type",
             "droplet_id",
             "family",
@@ -87,6 +95,9 @@ class Issue:
             "is_root",
             "notes",
             "step",
+            "high_level_operation",
             "caused_by_mismatch",
+            "run_id",
+            "chip_id",
         ]
         return data, keyOrder

@@ -28,15 +28,17 @@ class SupabaseDataManager:
     def sign_out(self):
         self.client.auth.sign_out()
 
-    # def upload_data(self, dataDictList):
-    #     for data in tqdm(dataDictList, desc="sending to cloud"):
-    #         try:
-    #             data = (
-    #                 self.client.table("droplet-movement-issues").insert(data).execute()
-    #             )
-    #         except postgrest.exceptions.APIError as er:
-    #             print(er)
-    #             print("failed to send to the cloud")
+    def upload_data(self, dataDictList, tableName):
+        for data in tqdm(dataDictList, desc="sending to cloud"):
+            try:
+                # Remove any key-value pairs where the value is None
+                cleaned_data = {k: v for k, v in data.items() if v != ""}
+                print(cleaned_data)
+
+                response = self.client.table(tableName).insert(cleaned_data).execute()
+            except Exception as er:
+                print("failed to send to the cloud")
+                print(er)
 
     def download_drop_down_data(self):
         # Fetch the data

@@ -16,6 +16,7 @@ reliably to an exact frame.)
 """
 
 import cv2
+from pathlib import Path
 from PySide6.QtCore import Qt, QTimer, Signal, QPointF, QRectF
 from PySide6.QtGui import (
     QImage,
@@ -488,7 +489,10 @@ class VideoFrameWidget(QWidget):
 
         self._set_controls_enabled(True)
         self.seek(0)
-        self.videoLoaded.emit(path)
+
+        chipID = Path(path).name[:7]
+        self.videoLoaded.emit(chipID)
+
         return True
 
     def seek(self, frame: int):

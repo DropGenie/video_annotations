@@ -93,6 +93,12 @@ class InputWidget(QtWidgets.QWidget):
         self.stepSpin = QtWidgets.QSpinBox()
         self.stepSpin.setRange(1, 10000)
 
+        self.runIDEdit = QtWidgets.QLineEdit("")
+        self.runIDEdit.setPlaceholderText("Run ID ...")
+
+        self.chipIDEdit = QtWidgets.QLineEdit("")
+        self.chipIDEdit.setPlaceholderText("Chip ID ...")
+
         self.submitIssue = QtWidgets.QPushButton("Submit Issue")
         self.submitIssue.clicked.connect(self.submit_issue)
 
@@ -111,6 +117,8 @@ class InputWidget(QtWidgets.QWidget):
         form1Layout.addRow("", self.isRootCheckbox)
         form1Layout.addRow("", self.isMismatchCheckbox)
         form1Layout.addRow("notes: ", self.notesEdit)
+        layout.addWidget(self.runIDEdit)
+        layout.addWidget(self.chipIDEdit)
         layout.addWidget(self.grid)
         layout.addLayout(formLayout)
         layout.addWidget(self.graphControlWidget)
@@ -194,6 +202,8 @@ class InputWidget(QtWidgets.QWidget):
         isMismatchAffected = self.isMismatchCheckbox.isChecked()
         notesText = self.notesEdit.toPlainText()
         stepNum = self.stepSpin.value()
+        runID = self.runIDEdit.text()
+        chipID = self.chipIDEdit.text()
 
         if isRoot and parentIssueID != "NA":
             QtWidgets.QMessageBox.warning(
@@ -214,11 +224,13 @@ class InputWidget(QtWidgets.QWidget):
                 operationText,
                 typeText,
                 issueText,
-                None if parentIssueID == "NA" else self.vm.issues[parentIssueID],
+                None if parentIssueID == "NA" else parentIssueID,
                 isRoot,
                 isMismatchAffected,
                 notesText,
                 stepNum,
+                runID,
+                chipID,
             )
             issueData, keyOrder = issue.get_dict()
             self.on_append_issue_table.emit(issueData, keyOrder)

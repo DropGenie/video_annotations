@@ -82,7 +82,7 @@ class InputViewModel(QtCore.QObject):
         self.on_all_issues_deleted_from_vm.emit()
 
     def generate_hard_failure_data(self):
-        def _recursive_visit(data, locations, hardFailures, parentIssue):
+        def _recursive_visit(data, locations, hardFailures, rootIssue):
             issueID = data["id"]
 
             # Guard clause: check if the issue actually exists to prevent KeyError
@@ -97,7 +97,7 @@ class InputViewModel(QtCore.QObject):
             # Recursively delete all children first
             for child in children:
                 childData, _ = child.get_dict()
-                _recursive_visit(childData, locations, hardFailures, parentIssue)
+                _recursive_visit(childData, locations, hardFailures, rootIssue)
 
             # Finally, get the location
             if data["droplet_id"] not in locations:
@@ -110,10 +110,12 @@ class InputViewModel(QtCore.QObject):
                     "offloaded",
                 ]:
                     hardFailureData = {
-                        "location": data["droplet_id"],
-                        "parent_issue_id": parentIssue.id,
-                        "issue_type": parentIssue.issue_type,
+                        "run_id": data["run_id"],
+                        "chip_id": data["chip_id"],
+                        "droplet_id": data["droplet_id"],
                         "is_hard_failure": True,
+                        "root_issue_id": rootIssue.id,
+                        "issue_type": rootIssue.issue_type,
                     }
                     hardFailures.append(hardFailureData)
 
