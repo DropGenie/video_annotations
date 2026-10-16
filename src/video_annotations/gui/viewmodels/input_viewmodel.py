@@ -11,6 +11,7 @@ class InputViewModel(QtCore.QObject):
     on_get_issue_ids = QtCore.Signal(list)
     on_issue_deleted_from_vm = QtCore.Signal(str)
     on_all_issues_deleted_from_vm = QtCore.Signal()
+    on_hard_failures_generated = QtCore.Signal(list)
 
     def __init__(self):
         super().__init__()
@@ -64,7 +65,8 @@ class InputViewModel(QtCore.QObject):
 
             # Recursively delete all children first
             for child in children:
-                _recursive_delete(child.get_dict())
+                childData, _ = child.get_dict()
+                _recursive_delete(childData)
 
             # Finally, delete the target issue itself
             print(f"DELETING VM ->{issueID}")
@@ -94,7 +96,8 @@ class InputViewModel(QtCore.QObject):
 
             # Recursively delete all children first
             for child in children:
-                _recursive_visit(child.get_dict(), locations, hardFailures, parentIssue)
+                childData, _ = child.get_dict()
+                _recursive_visit(childData, locations, hardFailures, parentIssue)
 
             # Finally, get the location
             if data["droplet_id"] not in locations:
@@ -106,13 +109,20 @@ class InputViewModel(QtCore.QObject):
                     "row-4-5-6-formed",
                     "offloaded",
                 ]:
-                    hardFailures.append([data["droplet_id"], parentIssue.issue_type])
+                    hardFailureData = {
+                        "location": data["droplet_id"],
+                        "parent_issue_id": parentIssue.id,
+                        "issue_type": parentIssue.issue_type,
+                        "is_hard_failure": True,
+                    }
+                    hardFailures.append(hardFailureData)
 
         hardFailures = []
         locations = []
         for rootIssue in self.rootIssues:
-            _recursive_visit(rootIssue.get_dict(), locations, hardFailures, rootIssue)
+            rootData, _ = rootIssue.get_dict()
+            _recursive_visit(rootData, locations, hardFailures, rootIssue)
 
-        print("locations", "->", locations)
-        print("hard failures", "->", hardFailures)
-        return locations
+        self.on_hard_failures_generated.emit(hardFailures)
+
+        return hardFailures

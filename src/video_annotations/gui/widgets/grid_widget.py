@@ -15,7 +15,7 @@ class SelectableGrid(QtWidgets.QWidget):
 
         self.grid = self.generate_grid()
         self.setup(self.grid)
-        self.setMaximumSize(300, 300)
+        self.setMaximumSize(500, 500)
 
     def mousePressEvent(self, event):
         if event.button() == QtCore.Qt.MouseButton.LeftButton:
@@ -123,7 +123,7 @@ class SelectableGrid(QtWidgets.QWidget):
 
                 button.setProperty("location", location)
                 button.setCheckable(True)
-                button.setFixedSize(20, 20)
+                button.setFixedSize(30, 30)
                 layout.addWidget(button, row + 1, collumn + 1)
 
                 self.buttonMap[location] = {

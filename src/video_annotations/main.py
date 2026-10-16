@@ -22,6 +22,7 @@ from video_annotations.gui.widgets.video_widget import VideoFrameWidget
 from video_annotations.gui.widgets.input_widget import InputWidget
 from video_annotations.gui.widgets.table_widget import DictTableWidget
 from video_annotations.gui.widgets.graph_widget import GraphControllerWidget
+from video_annotations.gui.widgets.hard_failure_widget import HardFailureListWidget
 from video_annotations.gui.viewmodels.input_viewmodel import InputViewModel
 
 splitter_style = """
@@ -58,8 +59,12 @@ class MainWindow(QMainWindow):
         self.inputWidget = InputWidget(self.inputViewModel)
         self.issueTable = DictTableWidget()
         self.videoFrameWidget = VideoFrameWidget(self.inputWidget)
+        self.hardFailureListWidget = HardFailureListWidget(self.inputViewModel)
 
         # ... (all your existing signal/slot connections remain the same) ...
+        self.inputViewModel.on_hard_failures_generated.connect(
+            self.hardFailureListWidget.load
+        )
         self.issueTable.row_deleted.connect(self.inputViewModel.delete_issue)
         self.inputViewModel.on_issue_deleted_from_vm.connect(
             self.issueTable.delete_row_by_id
@@ -97,6 +102,7 @@ class MainWindow(QMainWindow):
         # 4. Add them to the layout
         layout.addWidget(splitter, 0, 0, 2, 1)  # spans 2 rows in col 0
         layout.addWidget(self.inputWidget, 0, 1)
+        layout.addWidget(self.hardFailureListWidget, 1, 1)
 
         # 5. Hook up a toggle signal/button (assuming inputWidget has or exposes a toggle button)
         # If the button lives in inputWidget, you can connect it like this:

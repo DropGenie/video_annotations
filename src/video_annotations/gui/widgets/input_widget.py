@@ -91,9 +91,6 @@ class InputWidget(QtWidgets.QWidget):
         self.submitIssue = QtWidgets.QPushButton("Submit Issue")
         self.submitIssue.clicked.connect(self.submit_issue)
 
-        self.generateHardFailures = QtWidgets.QPushButton("Generate Hard Failures")
-        self.generateHardFailures.clicked.connect(self.vm.generate_hard_failure_data)
-
         issueLayout = QtWidgets.QHBoxLayout()
         issueLayout.addWidget(self.issueButton)
         issueLayout.addWidget(self.issueCombo)
@@ -108,7 +105,6 @@ class InputWidget(QtWidgets.QWidget):
         formLayout.addRow("notes: ", self.notesEdit)
         layout.addLayout(formLayout)
         layout.addWidget(self.submitIssue)
-        layout.addWidget(self.generateHardFailures)
 
         self.setLayout(layout)
 
