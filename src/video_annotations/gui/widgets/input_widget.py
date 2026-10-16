@@ -3,6 +3,7 @@ from PySide6 import QtWidgets, QtCore
 from video_annotations.gui.widgets.grid_widget import SelectableGrid
 from video_annotations.gui.models.input_model import Issue
 from video_annotations.utils.video_step_frame_map import videoStepFrameMap
+from video_annotations.gui.widgets.graph_widget import GraphControllerWidget
 
 
 class IssueInputDialog(QtWidgets.QDialog):
@@ -71,20 +72,24 @@ class InputWidget(QtWidgets.QWidget):
         self.operationCombo.addItems(videoStepFrameMap.keys())
         self.operationCombo.currentTextChanged.connect(self.set_issue_combo)
 
-        formLayout = QtWidgets.QFormLayout()
         self.dropletTypeCombo = QtWidgets.QComboBox()
         self.dropletTypeCombo.addItems(["loading", "cell", "LE", "tri-drop"])
         self.issueCombo = QtWidgets.QComboBox()
         self.issueButton = QtWidgets.QPushButton("+")
         self.issueButton.clicked.connect(self.append_issue_option)
+
+        self.graphControlWidget = GraphControllerWidget(self.vm)
+
         self.parentIssueCombo = QtWidgets.QComboBox()
         self.parentIssueCombo.addItems(["NA"])
 
         self.isRootCheckbox = QtWidgets.QCheckBox("is_root")
         self.isRootCheckbox.toggled.connect(self.on_is_root_toggled)
+        self.isRootCheckbox.setChecked(True)
         self.isMismatchCheckbox = QtWidgets.QCheckBox("is_affected_by_mismatch")
         self.notesEdit = QtWidgets.QPlainTextEdit(self)
         self.notesEdit.setPlaceholderText("Type your notes here...")
+        self.notesEdit.setMinimumHeight(200)
         self.stepSpin = QtWidgets.QSpinBox()
         self.stepSpin.setRange(1, 10000)
 
@@ -94,19 +99,28 @@ class InputWidget(QtWidgets.QWidget):
         issueLayout = QtWidgets.QHBoxLayout()
         issueLayout.addWidget(self.issueButton)
         issueLayout.addWidget(self.issueCombo)
-        layout.addWidget(self.grid)
+        formLayout = QtWidgets.QFormLayout()
+        form1Layout = QtWidgets.QFormLayout()
+
         formLayout.addRow("type: ", self.dropletTypeCombo)
         formLayout.addRow("operation: ", self.operationCombo)
-        formLayout.addRow("issue: ", issueLayout)
-        formLayout.addRow("parent-issue: ", self.parentIssueCombo)
         formLayout.addRow("step", self.stepSpin)
-        formLayout.addRow("", self.isRootCheckbox)
-        formLayout.addRow("", self.isMismatchCheckbox)
-        formLayout.addRow("notes: ", self.notesEdit)
+
+        form1Layout.addRow("parent-issue: ", self.parentIssueCombo)
+        form1Layout.addRow("issue: ", issueLayout)
+        form1Layout.addRow("", self.isRootCheckbox)
+        form1Layout.addRow("", self.isMismatchCheckbox)
+        form1Layout.addRow("notes: ", self.notesEdit)
+        layout.addWidget(self.grid)
         layout.addLayout(formLayout)
+        layout.addWidget(self.graphControlWidget)
+        layout.addLayout(form1Layout)
         layout.addWidget(self.submitIssue)
 
         self.setLayout(layout)
+
+    def set_issue_parent(self):
+        self.issueCombo.setCurrentText("parent")
 
     def set_operation_combo(self, frameTitle):
         self.operationCombo.setCurrentText(frameTitle)

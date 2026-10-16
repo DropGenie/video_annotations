@@ -77,16 +77,16 @@ videoStepFrameMap = {
     "row-1-2-3-formed": {
         "step": 670,
         "frame": 4468,
-        "highlight": False,
+        "highlight": True,
     },
     "row-4-5-6-formed": {
         "step": 682,
         "frame": -1,  # the frame number is different from run to run because of electroporation parameters
-        "highlight": False,
+        "highlight": True,
     },
     "offloaded": {
         "step": 720,
         "frame": -1,  # the frame number is different from run to run because of electroporation parameters
-        "highlight": False,
+        "highlight": True,
     },
 }

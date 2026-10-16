@@ -21,7 +21,6 @@ from PySide6.QtCore import Qt
 from video_annotations.gui.widgets.video_widget import VideoFrameWidget
 from video_annotations.gui.widgets.input_widget import InputWidget
 from video_annotations.gui.widgets.table_widget import DictTableWidget
-from video_annotations.gui.widgets.graph_widget import GraphControllerWidget
 from video_annotations.gui.widgets.hard_failure_widget import HardFailureListWidget
 from video_annotations.gui.viewmodels.input_viewmodel import InputViewModel
 
@@ -73,23 +72,30 @@ class MainWindow(QMainWindow):
         self.issueTable.id_clicked.connect(
             self.inputWidget.parentIssueCombo.setCurrentText
         )
-        self.graphControlWidget = GraphControllerWidget(self.inputViewModel)
-        self.inputWidget.on_append_issue_ids.connect(self.graphControlWidget.reload)
-        self.inputViewModel.on_all_issues_deleted_from_vm.connect(
-            self.graphControlWidget.reload
+        self.inputWidget.on_append_issue_ids.connect(
+            self.inputWidget.graphControlWidget.reload
         )
-        self.graphControlWidget.graph.nodeClicked.connect(
+        self.inputViewModel.on_all_issues_deleted_from_vm.connect(
+            self.inputWidget.graphControlWidget.reload
+        )
+        self.inputWidget.graphControlWidget.graph.nodeClicked.connect(
             self.inputWidget.parentIssueCombo.setCurrentText
         )
-        self.graphControlWidget.graph.nodeClicked.connect(
+        self.inputWidget.graphControlWidget.graph.nodeClicked.connect(
+            self.inputWidget.set_issue_parent
+        )
+        self.inputWidget.graphControlWidget.graph.nodeClicked.connect(
             self.issueTable.select_row_by_id
+        )
+        self.inputWidget.graphControlWidget.graph.nodeClicked.connect(
+            lambda *args: self.inputWidget.isRootCheckbox.setChecked(False)
         )
 
         # 1. Create a horizontal splitter for the bottom row (issueTable + your new widget)
         bottom_splitter = QtWidgets.QSplitter(Qt.Horizontal)
         bottom_splitter.addWidget(self.issueTable)
         bottom_splitter.addWidget(
-            self.graphControlWidget
+            self.hardFailureListWidget
         )  # Replace with your actual widget
 
         splitter = QtWidgets.QSplitter(Qt.Vertical)
@@ -102,7 +108,6 @@ class MainWindow(QMainWindow):
         # 4. Add them to the layout
         layout.addWidget(splitter, 0, 0, 2, 1)  # spans 2 rows in col 0
         layout.addWidget(self.inputWidget, 0, 1)
-        layout.addWidget(self.hardFailureListWidget, 1, 1)
 
         # 5. Hook up a toggle signal/button (assuming inputWidget has or exposes a toggle button)
         # If the button lives in inputWidget, you can connect it like this:

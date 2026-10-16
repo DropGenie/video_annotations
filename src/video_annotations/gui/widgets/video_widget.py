@@ -358,6 +358,7 @@ class VideoFrameWidget(QWidget):
 
             # Extract the frame value safely for this specific iteration
             target_frame = checkpoint["frame"]
+            stepNum = checkpoint["step"]
             highlightFlag = checkpoint["highlight"]
             if highlightFlag:
                 button.setStyleSheet("background-color: #2D3C59; color: white;")
@@ -373,6 +374,9 @@ class VideoFrameWidget(QWidget):
                 lambda checked=False, f=checkpointLabel: self.checkpoint_label.setText(
                     f
                 )
+            )
+            button.clicked.connect(
+                lambda checked=False, f=stepNum: self.inputWidget.stepSpin.setValue(f)
             )
             checkpoints.addWidget(button)
             self.checkpointsContainer.append(button)
@@ -469,12 +473,12 @@ class VideoFrameWidget(QWidget):
 
         self.display.clear_flags()  # flags belong to the previous video
 
-        last = max(self._frame_count - 1, 0)
+        self.last = max(self._frame_count - 1, 0)
         for w in (self.slider, self.spin):
             w.blockSignals(True)
-            w.setRange(0, last)
+            w.setRange(0, self.last)
             w.blockSignals(False)
-        self.total_label.setText(f"/ {last}")
+        self.total_label.setText(f"/ {self.last}")
 
         w = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
         h = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
@@ -489,6 +493,10 @@ class VideoFrameWidget(QWidget):
 
     def seek(self, frame: int):
         """Display an exact frame number (0-based)."""
+        # small hack to set to offload frame
+        if frame == -1:
+            frame = self.last
+
         if self._cap is None or self._frame_count <= 0:
             return
         frame = max(0, min(int(frame), self._frame_count - 1))
