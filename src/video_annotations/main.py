@@ -124,10 +124,20 @@ class MainWindow(QMainWindow):
             )
 
     def submit(self):
+        self.submitButton.setEnabled(False)
+
+        # submit detailed data
         data = self.issueTable.get_data()
         self.sdm.upload_data(data, "droplet-movement-issues-detailed")
+
+        # submit hard-failure data
+        self.hardFailureListWidget.set_run_chip_ids(
+            self.inputWidget.runIDEdit.text(), self.inputWidget.chipIDEdit.text()
+        )
         data = self.hardFailureListWidget.get_data()
         self.sdm.upload_data(data, "droplet-movement-hard-failures")
+
+        self.submitButton.setEnabled(True)
 
     def toggle_issue_table(self):
         """Toggle visibility of the issue table, causing the video frame to expand."""

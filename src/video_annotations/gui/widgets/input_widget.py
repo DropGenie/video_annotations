@@ -71,6 +71,7 @@ class InputWidget(QtWidgets.QWidget):
         self.operationCombo = QtWidgets.QComboBox()
         self.operationCombo.addItems(videoStepFrameMap.keys())
         self.operationCombo.currentTextChanged.connect(self.set_issue_combo)
+        self.operationCombo.currentTextChanged.connect(self.set_type_combo)
 
         self.dropletTypeCombo = QtWidgets.QComboBox()
         self.dropletTypeCombo.addItems(["loading", "cell", "LE", "tri-drop"])
@@ -108,8 +109,8 @@ class InputWidget(QtWidgets.QWidget):
         formLayout = QtWidgets.QFormLayout()
         form1Layout = QtWidgets.QFormLayout()
 
-        formLayout.addRow("type: ", self.dropletTypeCombo)
         formLayout.addRow("operation: ", self.operationCombo)
+        formLayout.addRow("type: ", self.dropletTypeCombo)
         formLayout.addRow("step", self.stepSpin)
 
         form1Layout.addRow("parent-issue: ", self.parentIssueCombo)
@@ -168,6 +169,11 @@ class InputWidget(QtWidgets.QWidget):
             self.issueCombo.addItems(self.allIssuesMap[operationText] + ["parent"])
         except KeyError:
             print("key doesnt exist")
+
+    def set_type_combo(self, operationText):
+        self.dropletTypeCombo.setCurrentText(
+            videoStepFrameMap[operationText]["droplet-type"]
+        )
 
     def set_parent_issue_combo(self, issueIds):
         self.parentIssueCombo.clear()

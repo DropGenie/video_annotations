@@ -73,6 +73,8 @@ class HardFailureListWidget(QWidget):
     def __init__(self, vm, parent=None):
         super().__init__(parent)
         self.vm = vm
+        self.runID = ""
+        self.chipID = ""
 
         main_layout = QVBoxLayout(self)
         main_layout.setContentsMargins(0, 0, 0, 0)
@@ -122,6 +124,33 @@ class HardFailureListWidget(QWidget):
             self.rows_layout.insertWidget(self.rows_layout.count() - 1, issue_widget)
             self.issue_widgets.append(issue_widget)
 
+    def set_run_chip_ids(self, runID, chipID):
+        self.runID = runID
+        self.chipID = chipID
+
     def get_data(self) -> list[dict]:
         """Returns a list of dictionaries representing the current state of all rows."""
-        return [widget.get_data() for widget in self.issue_widgets]
+        hardFailureDatas = [widget.get_data() for widget in self.issue_widgets]
+
+        allLocations = [f"{c}{r}" for r in range(1, 7) for c in "ABCDEFGH"]
+
+        dataKeep = []
+        dropletIDsUsed = []
+        for hardFailureData in hardFailureDatas:
+            if hardFailureData["is_hard_failure"]:
+                dataKeep.append(hardFailureData)
+                dropletIDsUsed.append(hardFailureData["droplet_id"])
+
+        for location in allLocations:
+            if location not in dropletIDsUsed:
+                hardFailureData = {
+                    "droplet_id": location,
+                    "issue_type": None,
+                    "is_hard_failure": False,
+                    "run_id": self.runID,
+                    "chip_id": self.chipID,
+                    "root_issue_id": None,
+                }
+                dataKeep.append(hardFailureData)
+
+        return dataKeep
