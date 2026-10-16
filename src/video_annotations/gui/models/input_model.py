@@ -64,7 +64,7 @@ class Issue:
         )
 
     def get_dict(self):
-        return {
+        data = {
             "id": self.id,
             "droplet_id": self.droplet_id,
             "family": self.family,
@@ -77,3 +77,16 @@ class Issue:
             "notes": self.notes,
             "step": self.step,
         }
+        keyOrder = [
+            "id",
+            "parent_issue",
+            "issue_type",
+            "droplet_id",
+            "family",
+            "droplet_type",
+            "is_root",
+            "notes",
+            "step",
+            "caused_by_mismatch",
+        ]
+        return data, keyOrder

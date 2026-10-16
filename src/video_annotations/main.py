@@ -24,6 +24,21 @@ from video_annotations.gui.widgets.table_widget import DictTableWidget
 from video_annotations.gui.widgets.graph_widget import GraphControllerWidget
 from video_annotations.gui.viewmodels.input_viewmodel import InputViewModel
 
+splitter_style = """
+    QSplitter::handle {
+        background-color: #cbd5e1; /* A distinct, visible gray/blue color */
+    }
+    QSplitter::handle:horizontal {
+        width: 4px; /* Makes vertical dividers wider and easier to click */
+    }
+    QSplitter::handle:vertical {
+        height: 4px; /* Makes horizontal dividers taller and easier to click */
+    }
+    QSplitter::handle:hover {
+        background-color: #3b82f6; /* Turns bright blue when the user hovers over it */
+    }
+"""
+
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -65,14 +80,23 @@ class MainWindow(QMainWindow):
             self.issueTable.select_row_by_id
         )
 
-        left_splitter = QtWidgets.QSplitter(Qt.Vertical)
-        left_splitter.addWidget(self.videoFrameWidget)
-        left_splitter.addWidget(self.issueTable)
+        # 1. Create a horizontal splitter for the bottom row (issueTable + your new widget)
+        bottom_splitter = QtWidgets.QSplitter(Qt.Horizontal)
+        bottom_splitter.addWidget(self.issueTable)
+        bottom_splitter.addWidget(
+            self.graphControlWidget
+        )  # Replace with your actual widget
+
+        splitter = QtWidgets.QSplitter(Qt.Vertical)
+        splitter.addWidget(self.videoFrameWidget)
+        splitter.addWidget(bottom_splitter)
+
+        bottom_splitter.setStyleSheet(splitter_style)
+        splitter.setStyleSheet(splitter_style)
 
         # 4. Add them to the layout
-        layout.addWidget(left_splitter, 0, 0, 2, 1)  # spans 2 rows in col 0
+        layout.addWidget(splitter, 0, 0, 2, 1)  # spans 2 rows in col 0
         layout.addWidget(self.inputWidget, 0, 1)
-        layout.addWidget(self.graphControlWidget, 1, 1)
 
         # 5. Hook up a toggle signal/button (assuming inputWidget has or exposes a toggle button)
         # If the button lives in inputWidget, you can connect it like this:

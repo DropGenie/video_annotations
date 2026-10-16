@@ -15,6 +15,8 @@ class DictTableWidget(QTableWidget):
     per click). Pass deletable=False to hide the buttons.
     """
 
+    MAX_COL_WIDTH = 200  # px; tweak to taste
+
     id_clicked = Signal(str)
     # Emitted just before a row is removed: (row_index, row_data_as_dict)
     row_deleted = Signal(dict)
@@ -26,6 +28,8 @@ class DictTableWidget(QTableWidget):
 
         # Connect the built-in cell click signal to our internal handler
         self.cellClicked.connect(self._on_cell_clicked)
+        self.setMinimumWidth(800)
+        self.setWordWrap(True)
 
     def _on_cell_clicked(self, row: int, col: int):
         """Internal handler to check if the clicked cell belongs to the 'id' column."""
@@ -113,10 +117,10 @@ class DictTableWidget(QTableWidget):
             labels.append("")
         self.setColumnCount(len(labels))
         self.setHorizontalHeaderLabels(labels)
-        if self._deletable:
-            self.horizontalHeader().setSectionResizeMode(
-                self._delete_col(), QHeaderView.ResizeToContents
-            )
+        # if self._deletable:
+        #     self.horizontalHeader().setSectionResizeMode(
+        #         self._delete_col(), QHeaderView.ResizeToContents
+        #     )
 
     def load_data(self, data: list[dict]):
         """Clears existing data and loads a new list of dictionaries into the table."""
@@ -140,7 +144,7 @@ class DictTableWidget(QTableWidget):
         for row_idx, row_dict in enumerate(data):
             self._fill_row(row_idx, row_dict)
 
-    def append_data(self, data: dict | list[dict]):
+    def append_data(self, data: dict | list[dict], keyOrder):
         """Appends one or more dictionaries to the bottom of the table.
         If the table is empty, it initializes the headers using the new data keys.
         """
@@ -155,7 +159,7 @@ class DictTableWidget(QTableWidget):
 
         # If table is currently empty, initialize headers from the incoming data
         if self.columnCount() == 0 and rows_to_add:
-            self._headers = list(rows_to_add[0].keys())
+            self._headers = keyOrder
             try:
                 self.idCol = self._headers.index("id")
             except ValueError:
@@ -170,6 +174,8 @@ class DictTableWidget(QTableWidget):
         for i, row_dict in enumerate(rows_to_add):
             row_idx = start_row + i
             self._fill_row(row_idx, row_dict)
+
+        self._apply_sizing()
 
     def _fill_row(self, row_idx: int, row_dict: dict):
         """Helper method to populate a single row with dictionary values matching headers."""
@@ -194,3 +200,26 @@ class DictTableWidget(QTableWidget):
         as a list of dictionaries. The delete-button column is not included.
         """
         return [self._row_to_dict(row) for row in range(self.rowCount())]
+
+    def _apply_sizing(self):
+        """Constrain column widths so word wrap kicks in, then fit row heights."""
+        header = self.horizontalHeader()
+        header.setStretchLastSection(False)
+
+        for col in range(len(self._headers)):
+            # Interactive lets us cap the width; ResizeToContents would defeat wrapping
+            header.setSectionResizeMode(col, QHeaderView.Interactive)
+
+        # Start from contents, but cap each column so long text wraps instead of widening
+        self.resizeColumnsToContents()
+        for col in range(len(self._headers)):
+            if self.columnWidth(col) > self.MAX_COL_WIDTH:
+                self.setColumnWidth(col, self.MAX_COL_WIDTH)
+
+        if self._deletable:
+            header.setSectionResizeMode(
+                self._delete_col(), QHeaderView.ResizeToContents
+            )
+
+        # Row heights must be computed AFTER column widths are final
+        self.resizeRowsToContents()

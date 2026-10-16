@@ -6,6 +6,8 @@ Features
 - Step -5 / -1 / +1 / +5 frames
 - Jump to an exact frame number (type it in and press Enter)
 - Slider scrubbing, play/pause
+- Zoom (rectangle select / wheel), pan, reset
+- Flags: press F to drop a flag at the cursor, R to clear all flags
 - Keyboard: Left/Right = 1 frame, Shift+Left/Right = 5 frames, Space = play/pause
 
 Requires:  pip install PySide6 opencv-python
@@ -23,6 +25,8 @@ from PySide6.QtGui import (
     QColor,
     QPainter,
     QPen,
+    QCursor,
+    QPolygonF,
 )
 from PySide6.QtWidgets import (
     QApplication,
@@ -55,45 +59,18 @@ VIDEO_EXTENSIONS = (
 )
 
 
-class VideoDisplay(QLabel):
-    """Label that shows a frame scaled to fit while keeping aspect ratio."""
-
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        self._pixmap = None
-        self.setAlignment(Qt.AlignCenter)
-        self.setMinimumSize(320, 180)
-        self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.setStyleSheet(
-            "background-color: #111; color: #aaa; border: 2px dashed #555;"
-        )
-        self.setText("Drag & drop a video file here")
-
-    def set_frame(self, pixmap: QPixmap):
-        self._pixmap = pixmap
-        self.setStyleSheet("background-color: #000;")
-        self._rescale()
-
-    def _rescale(self):
-        if self._pixmap is not None:
-            super().setPixmap(
-                self._pixmap.scaled(
-                    self.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation
-                )
-            )
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self._rescale()
-
-
 class ZoomableVideoDisplay(QWidget):
     """
-    Left-drag   : draw a rectangle -> zoom to it
-    Wheel       : zoom in/out around the cursor
+    Left-drag         : draw a rectangle -> zoom to it
+    Wheel             : zoom in/out around the cursor
     Right/Middle-drag : pan
-    Double-click: reset
+    Double-click      : reset zoom
+    F (via parent)    : add flag at cursor
+    R (via parent)    : clear all flags
     """
+
+    flagAdded = Signal(float, float)  # image-pixel x, y
+    flagsCleared = Signal()
 
     ZOOM_STEP = 1.05
     MIN_VIEW_PX = 4  # don't zoom in past a 4px-wide region of the image
@@ -105,6 +82,7 @@ class ZoomableVideoDisplay(QWidget):
         self._sel_start = None  # rubber-band start (widget coords)
         self._sel_now = None
         self._pan_last = None
+        self._flags = []  # list of QPointF in image pixel coords
         self.setCursor(Qt.CrossCursor)
         self.setMinimumSize(320, 180)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
@@ -115,6 +93,7 @@ class ZoomableVideoDisplay(QWidget):
         size_changed = self._pixmap is None or pixmap.size() != self._pixmap.size()
         self._pixmap = pixmap
         if size_changed:
+            self._flags.clear()  # old coordinates are meaningless for a new size
             self.reset_zoom()  # new video resolution -> start fresh
         else:
             self.update()  # same video -> keep the current zoom
@@ -129,6 +108,28 @@ class ZoomableVideoDisplay(QWidget):
 
     def zoom_out(self):
         self._zoom_at(QPointF(self.rect().center()), 1 / self.ZOOM_STEP)
+
+    def add_flag_at_cursor(self):
+        """Drop a flag where the mouse currently is (if it's over the image)."""
+        if self._pixmap is None:
+            return
+        pos = QPointF(self.mapFromGlobal(QCursor.pos()))
+        if not self._target_rect().contains(pos):
+            return
+        pt = self._to_image(pos)
+        self._flags.append(pt)
+        self.flagAdded.emit(pt.x(), pt.y())
+        self.update()
+
+    def clear_flags(self):
+        if self._flags:
+            self._flags.clear()
+            self.flagsCleared.emit()
+            self.update()
+
+    def flags(self):
+        """Current flags as (x, y) tuples in original video pixel coordinates."""
+        return [(p.x(), p.y()) for p in self._flags]
 
     # ----------------------------------------------------- coordinate maths
     def _target_rect(self) -> QRectF:
@@ -147,6 +148,12 @@ class ZoomableVideoDisplay(QWidget):
         t, s = self._target_rect(), self._scale()
         return QPointF(
             self._view.x() + (p.x() - t.x()) / s, self._view.y() + (p.y() - t.y()) / s
+        )
+
+    def _to_widget(self, p: QPointF) -> QPointF:
+        t, s = self._target_rect(), self._scale()
+        return QPointF(
+            t.x() + (p.x() - self._view.x()) * s, t.y() + (p.y() - self._view.y()) * s
         )
 
     def _clamp_pan(self):
@@ -242,6 +249,32 @@ class ZoomableVideoDisplay(QWidget):
         p.setRenderHint(QPainter.SmoothPixmapTransform, self._scale() < 1.0)
         p.drawPixmap(self._target_rect(), self._pixmap, self._view)
 
+        # --- flags ---
+        if self._flags:
+            p.setRenderHint(QPainter.Antialiasing, True)
+            p.save()
+            p.setClipRect(self._target_rect())  # don't draw outside the image
+            for pt in self._flags:
+                w = self._to_widget(pt)  # bottom of the pole = exact spot
+                top = QPointF(w.x(), w.y() - 24)
+                p.setPen(QPen(QColor(255, 255, 255), 2))
+                p.drawLine(w, top)  # pole
+                p.setPen(QPen(QColor(0, 0, 0), 1))
+                p.setBrush(QColor(255, 60, 60))
+                p.drawPolygon(
+                    QPolygonF(
+                        [
+                            top,
+                            QPointF(w.x() + 16, w.y() - 18),
+                            QPointF(w.x(), w.y() - 12),
+                        ]
+                    )
+                )  # pennant
+                p.setBrush(QColor(255, 255, 255))
+                p.drawEllipse(w, 2.5, 2.5)  # dot marking the exact point
+            p.restore()
+
+        # --- rubber band ---
         if self._sel_start is not None:
             pen = QPen(QColor(255, 255, 255), 1, Qt.DashLine)
             p.setPen(pen)
@@ -347,7 +380,10 @@ class VideoFrameWidget(QWidget):
         self.info_label = QLabel("No video loaded")
         self.info_label.setStyleSheet("color: gray;")
         self.zoom_info_label = QLabel(
-            "drag-rect : zoom rectangle | double-left-click : reset zoom | mouse-wheel : zoom in/out | right-click drag : pan | space : toggle play/pause | left-right : +/- 1 frame | (shift) left-right : +/- 5 frame"
+            "drag-rect : zoom rectangle | double-left-click : reset zoom | "
+            "mouse-wheel : zoom in/out | right-click drag : pan | "
+            "F : add flag | R : clear flags | space : toggle play/pause | "
+            "left-right : +/- 1 frame | (shift) left-right : +/- 5 frame"
         )
         self.zoom_info_label.setStyleSheet("color: gray;")
 
@@ -364,9 +400,10 @@ class VideoFrameWidget(QWidget):
         layout.addLayout(checkpoints, 0, 1)
 
     def _build_shortcuts(self):
-        def sc(seq, fn):
+        def sc(seq, fn, repeat=True):
             s = QShortcut(QKeySequence(seq), self)
             s.setContext(Qt.WindowShortcut)
+            s.setAutoRepeat(repeat)
             s.activated.connect(fn)
 
         sc("Left", lambda: self.step(-1))
@@ -374,6 +411,9 @@ class VideoFrameWidget(QWidget):
         sc("Shift+Left", lambda: self.step(-5))
         sc("Shift+Right", lambda: self.step(5))
         sc("Space", self.toggle_play)
+        # no auto-repeat so holding the key doesn't spray flags
+        sc("F", self.display.add_flag_at_cursor, repeat=False)
+        sc("R", self.display.clear_flags, repeat=False)
 
     def _set_controls_enabled(self, enabled: bool):
         for w in (
@@ -426,6 +466,8 @@ class VideoFrameWidget(QWidget):
         self._frame_count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         self._fps = cap.get(cv2.CAP_PROP_FPS) or 0.0
         self._current = -1
+
+        self.display.clear_flags()  # flags belong to the previous video
 
         last = max(self._frame_count - 1, 0)
         for w in (self.slider, self.spin):

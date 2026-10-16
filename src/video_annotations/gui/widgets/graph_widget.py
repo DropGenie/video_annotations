@@ -395,7 +395,7 @@ class GraphControllerWidget(QWidget):
         super().__init__()
         self.vm = vm
         self.setWindowTitle("PySide6 Graph Widget")
-        self.resize(950, 680)
+        self.setMinimumWidth(300)
         self.graph = GraphWidget()
 
         self.status = QLabel("Click a node")

@@ -50,7 +50,7 @@ class IssueInputDialog(QtWidgets.QDialog):
 class InputWidget(QtWidgets.QWidget):
     on_get_all_issues_options = QtCore.Signal()
     on_append_issue_option = QtCore.Signal(str, str)
-    on_append_issue_table = QtCore.Signal(dict)
+    on_append_issue_table = QtCore.Signal(dict, list)
     on_append_issue = QtCore.Signal(object)
     on_append_issue_ids = QtCore.Signal()
 
@@ -210,7 +210,8 @@ class InputWidget(QtWidgets.QWidget):
                 notesText,
                 stepNum,
             )
-            self.on_append_issue_table.emit(issue.get_dict())
+            issueData, keyOrder = issue.get_dict()
+            self.on_append_issue_table.emit(issueData, keyOrder)
             self.on_append_issue.emit(issue)
 
             if parentIssueID != "NA":
