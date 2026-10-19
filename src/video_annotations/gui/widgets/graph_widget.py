@@ -414,7 +414,7 @@ class GraphControllerWidget(QWidget):
         layout = QVBoxLayout(self)
         layout.addLayout(buttons)
         layout.addWidget(self.graph, 1)
-        layout.addWidget(self.status)
+        # layout.addWidget(self.status)
 
         self.graph.nodeClicked.connect(self.on_node_clicked)
 
@@ -430,22 +430,29 @@ class GraphControllerWidget(QWidget):
     def on_node_clicked(self, node_id: str):
         self.status.setText(f"Clicked node: {node_id}")
 
-    def add_child(self, idStr, parentID, base_color):
-        self.graph.add_node(idStr, idStr[:6], parent=parentID, base_color=base_color)
+    def add_child(self, issue):
+        self.graph.add_node(
+            issue.id,
+            f"{issue.droplet_id}\n{issue.id[:4]}",
+            parent=issue.parent_id,
+            base_color=issue.color,
+        )
 
-    def add_root(self, idStr, base_color):
-        self.graph.add_node(idStr, idStr[:6], base_color=base_color)
-        self.status.setText(f"Added root: {idStr}")
+    def add_root(self, issue):
+        self.graph.add_node(
+            issue.id, f"{issue.droplet_id}\n{issue.id[:4]}", base_color=issue.color
+        )
+        self.status.setText(f"Added root: {issue.id}")
 
     def reload(self):
         self.graph.clear_graph()
         for id, issue in self.vm.issues.items():
             if issue.is_root:
-                self.add_root(issue.id, issue.color)
+                self.add_root(issue)
 
         for id, issue in self.vm.issues.items():
             if not issue.is_root:
-                self.add_child(issue.id, issue.parent_id, issue.color)
+                self.add_child(issue)
 
         self.graph.layout(animated=False, fit=True)
 

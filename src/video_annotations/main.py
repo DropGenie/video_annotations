@@ -15,7 +15,7 @@ reliably to an exact frame.)
 
 import sys
 from PySide6 import QtWidgets
-from PySide6.QtWidgets import QApplication, QMainWindow
+from PySide6.QtWidgets import QApplication, QMainWindow, QMessageBox
 from PySide6.QtCore import Qt
 
 from video_annotations.utils.supabase_tools import SupabaseDataManager
@@ -63,6 +63,7 @@ class MainWindow(QMainWindow):
         self.videoFrameWidget = VideoFrameWidget(self.inputWidget)
         self.hardFailureListWidget = HardFailureListWidget(self.inputViewModel)
         self.submitButton = QtWidgets.QPushButton("Submit")
+        self.submitButton.setMinimumHeight(50)
 
         # ... (all your existing signal/slot connections remain the same) ...
         self.videoFrameWidget.videoLoaded.connect(self.inputWidget.chipIDEdit.setText)
@@ -74,9 +75,7 @@ class MainWindow(QMainWindow):
             self.issueTable.delete_row_by_id
         )
         self.inputWidget.on_append_issue_table.connect(self.issueTable.append_data)
-        self.issueTable.id_clicked.connect(
-            self.inputWidget.parentIssueCombo.setCurrentText
-        )
+        self.issueTable.id_clicked.connect(self.inputWidget.parentIssueLabel.setText)
         self.inputWidget.on_append_issue_ids.connect(
             self.inputWidget.graphControlWidget.reload
         )
@@ -84,7 +83,7 @@ class MainWindow(QMainWindow):
             self.inputWidget.graphControlWidget.reload
         )
         self.inputWidget.graphControlWidget.graph.nodeClicked.connect(
-            self.inputWidget.parentIssueCombo.setCurrentText
+            self.inputWidget.parentIssueLabel.setText
         )
         self.inputWidget.graphControlWidget.graph.nodeClicked.connect(
             self.inputWidget.set_issue_parent
@@ -95,7 +94,13 @@ class MainWindow(QMainWindow):
         self.inputWidget.graphControlWidget.graph.nodeClicked.connect(
             lambda *args: self.inputWidget.isRootCheckbox.setChecked(False)
         )
+        self.inputWidget.graphControlWidget.graph.nodeClicked.connect(
+            self.select_grid_location
+        )
         self.submitButton.clicked.connect(self.submit)
+        self.inputWidget.on_append_issue_ids.connect(
+            self.inputViewModel.generate_hard_failure_data
+        )
 
         # 1. Create a horizontal splitter for the bottom row (issueTable + your new widget)
         bottom_splitter = QtWidgets.QSplitter(Qt.Horizontal)
@@ -126,16 +131,43 @@ class MainWindow(QMainWindow):
     def submit(self):
         self.submitButton.setEnabled(False)
 
-        # submit detailed data
-        data = self.issueTable.get_data()
-        self.sdm.upload_data(data, "droplet-movement-issues-detailed")
+        if (
+            self.inputWidget.runIDEdit.text() == ""
+            or self.inputWidget.chipIDEdit.text() == ""
+        ):
+            QMessageBox.warning(
+                self,
+                "Error",  # Window title
+                "Run ID or Chip ID is empty",  # Message text
+            )
+            self.submitButton.setEnabled(True)
+            return
 
         # submit hard-failure data
         self.hardFailureListWidget.set_run_chip_ids(
             self.inputWidget.runIDEdit.text(), self.inputWidget.chipIDEdit.text()
         )
-        data = self.hardFailureListWidget.get_data()
-        self.sdm.upload_data(data, "droplet-movement-hard-failures")
+        hardFailureData, hardFailureDropletIds = self.hardFailureListWidget.get_data()
+        if hardFailureDropletIds == []:
+            reply = QMessageBox.question(
+                self,
+                "Confirmation",  # Window title
+                "No hard failures detected, are you sure you want to proceed?",  # Question text
+                QMessageBox.StandardButton.Yes
+                | QMessageBox.StandardButton.No,  # Buttons
+                QMessageBox.StandardButton.No,  # Default focused button
+            )
+
+            # Check what the user clicked
+            if reply == QMessageBox.StandardButton.No:
+                print("User clicked NO")
+                self.submitButton.setEnabled(True)
+                return
+
+        # submit detailed data
+        issueTableData = self.issueTable.get_data()
+        self.sdm.upload_data(issueTableData, "droplet-movement-issues-detailed")
+        self.sdm.upload_data(hardFailureData, "droplet-movement-hard-failures")
 
         self.submitButton.setEnabled(True)
 
@@ -148,6 +180,11 @@ class MainWindow(QMainWindow):
         if hasattr(self.videoFrameWidget, "toggleTableButton"):
             btn = self.videoFrameWidget.toggleTableButton
             btn.setText("Show Table" if is_visible else "Hide Table")
+
+    def select_grid_location(self, nodeId):
+        self.inputWidget.grid.select_location(
+            self.inputViewModel.issues[nodeId].droplet_id
+        )
 
 
 if __name__ == "__main__":

@@ -108,6 +108,8 @@ class SelectableGrid(QtWidgets.QWidget):
             for collumn in range(collumns):
                 button = QtWidgets.QPushButton(objectName="gridButton")
 
+                self.set_button_style(button, row)
+
                 button.setContextMenuPolicy(
                     QtCore.Qt.CustomContextMenu
                 )  # This line is crucial for right-click context menu
@@ -123,7 +125,7 @@ class SelectableGrid(QtWidgets.QWidget):
 
                 button.setProperty("location", location)
                 button.setCheckable(True)
-                button.setFixedSize(30, 30)
+                button.setFixedSize(22, 22)
                 layout.addWidget(button, row + 1, collumn + 1)
 
                 self.buttonMap[location] = {
@@ -206,15 +208,73 @@ class SelectableGrid(QtWidgets.QWidget):
         self.setLayout(scriptGridLayout)
 
     def clear(self):
-        rows = 6
+        rows = 7
         collumns = len(self.headers)
         for row in range(rows):
             for collumn in range(collumns):
-                location = f"{self.headers[collumn]}{row + 1}"
+                if row == 6:
+                    location = f"{self.headers[collumn]}L"
+                else:
+                    location = f"{self.headers[collumn]}{row + 1}"
                 self.buttonMap[location]["used"] = False
                 self.buttonMap[location]["color"] = "#FFFFFF"
 
                 color = "#FFFFFF"
                 button = self.buttonMap[location]["button"]
-                button.setStyleSheet(f"background-color: {color}")
+                self.set_button_style(button, row)
                 button.setChecked(False)
+
+    def select_location(self, location):
+        self.clear()
+        if "L" not in location:
+            self.buttonMap[location]["button"].setChecked(True)
+
+    def set_button_style(self, button, row):
+        if row == 6:
+            button.setStyleSheet("""
+            /* Default (Inactive / Unchecked) State */
+            QPushButton {
+                background-color: red;
+                border: 1px solid #cbd5e1;
+            }
+            
+            /* Hover effect for feedback */
+            QPushButton:hover {
+                background-color: #e2e8f0;
+            }
+            
+            /* Active (Toggled / Checked) State */
+            QPushButton:checked {
+                background-color: #4f46e5; /* Deep Indigo */
+                border: 1px solid #4338ca;
+            }
+            
+            /* Hover effect when checked */
+            QPushButton:checked:hover {
+                background-color: #4338ca;
+            }
+            """)
+        else:
+            button.setStyleSheet("""
+            /* Default (Inactive / Unchecked) State */
+            QPushButton {
+                background-color: #f1f5f9;
+                border: 1px solid #cbd5e1;
+            }
+            
+            /* Hover effect for feedback */
+            QPushButton:hover {
+                background-color: #e2e8f0;
+            }
+            
+            /* Active (Toggled / Checked) State */
+            QPushButton:checked {
+                background-color: #4f46e5; /* Deep Indigo */
+                border: 1px solid #4338ca;
+            }
+            
+            /* Hover effect when checked */
+            QPushButton:checked:hover {
+                background-color: #4338ca;
+            }
+            """)

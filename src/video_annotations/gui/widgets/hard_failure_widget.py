@@ -26,8 +26,8 @@ class HardFailureWidget(QWidget):
         self.location_label = QLabel()
         layout.addWidget(self.location_label)
 
-        self.parentIssueLabel = QLabel()
-        layout.addWidget(self.parentIssueLabel)
+        # self.parentIssueLabel = QLabel()
+        # layout.addWidget(self.parentIssueLabel)
 
         # 2. Issue Type -> QComboBox
         self.combo_box = QComboBox()
@@ -46,8 +46,8 @@ class HardFailureWidget(QWidget):
         location_text = data.get("droplet_id", "Unknown")
         self.location_label.setText(f"{location_text}")
 
-        parentIssueID = data.get("root_issue_id", "Unknown")
-        self.parentIssueLabel.setText(f"{parentIssueID}")
+        # parentIssueID = data.get("root_issue_id", "Unknown")
+        # self.parentIssueLabel.setText(f"{parentIssueID}")
 
         current_issue = data.get("issue_type", "")
         if current_issue and current_issue not in self.available_types:
@@ -153,4 +153,4 @@ class HardFailureListWidget(QWidget):
                 }
                 dataKeep.append(hardFailureData)
 
-        return dataKeep
+        return dataKeep, dropletIDsUsed

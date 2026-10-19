@@ -125,6 +125,9 @@ class InputViewModel(QtCore.QObject):
             rootData, _ = rootIssue.get_dict()
             _recursive_visit(rootData, locations, hardFailures, rootIssue)
 
+        # order by droplet-id
+        hardFailures.sort(key=lambda x: x["droplet_id"])
+
         self.on_hard_failures_generated.emit(hardFailures)
 
         return hardFailures

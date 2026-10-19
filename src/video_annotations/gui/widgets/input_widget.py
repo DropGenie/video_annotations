@@ -74,23 +74,34 @@ class InputWidget(QtWidgets.QWidget):
         self.operationCombo.currentTextChanged.connect(self.set_type_combo)
 
         self.dropletTypeCombo = QtWidgets.QComboBox()
-        self.dropletTypeCombo.addItems(["loading", "cell", "LE", "tri-drop"])
+        self.dropletTypeCombo.addItems(["NA", "loading", "cell", "LE", "tri-drop"])
         self.issueCombo = QtWidgets.QComboBox()
         self.issueButton = QtWidgets.QPushButton("+")
         self.issueButton.clicked.connect(self.append_issue_option)
 
         self.graphControlWidget = GraphControllerWidget(self.vm)
 
-        self.parentIssueCombo = QtWidgets.QComboBox()
-        self.parentIssueCombo.addItems(["NA"])
+        self.parentIssueLabel = QtWidgets.QLabel()
 
         self.isRootCheckbox = QtWidgets.QCheckBox("is_root")
         self.isRootCheckbox.toggled.connect(self.on_is_root_toggled)
         self.isRootCheckbox.setChecked(True)
+        self.isRootCheckbox.setStyleSheet("""
+            QCheckBox {
+                font-size: 16px; /* Makes the label text larger */
+                spacing: 8px;    /* Adds space between the box and the text */
+            }
+            QCheckBox::indicator {
+                width: 22px;     /* Makes the checkbox box wider */
+                height: 22px;    /* Makes the checkbox box taller */
+            }
+        """)
+
         self.isMismatchCheckbox = QtWidgets.QCheckBox("is_affected_by_mismatch")
         self.notesEdit = QtWidgets.QPlainTextEdit(self)
         self.notesEdit.setPlaceholderText("Type your notes here...")
-        self.notesEdit.setMinimumHeight(200)
+        # self.notesEdit.setMinimumHeight(200)
+        self.notesEdit.setFixedHeight(100)
         self.stepSpin = QtWidgets.QSpinBox()
         self.stepSpin.setRange(1, 10000)
 
@@ -100,30 +111,57 @@ class InputWidget(QtWidgets.QWidget):
         self.chipIDEdit = QtWidgets.QLineEdit("")
         self.chipIDEdit.setPlaceholderText("Chip ID ...")
 
+        line = QtWidgets.QFrame()
+        line.setFrameShape(QtWidgets.QFrame.Shape.HLine)
+        line.setFrameShadow(QtWidgets.QFrame.Shadow.Sunken)
+        line.setStyleSheet("background-color: #cbd5e1; height: 4px; max-height: 4px;")
+
+        line1 = QtWidgets.QFrame()
+        line1.setFrameShape(QtWidgets.QFrame.Shape.HLine)
+        line1.setFrameShadow(QtWidgets.QFrame.Shadow.Sunken)
+        line1.setStyleSheet("background-color: #cbd5e1; height: 4px; max-height: 4px;")
+
         self.submitIssue = QtWidgets.QPushButton("Submit Issue")
         self.submitIssue.clicked.connect(self.submit_issue)
+        self.submitIssue.setMinimumHeight(50)
 
         issueLayout = QtWidgets.QHBoxLayout()
         issueLayout.addWidget(self.issueButton)
         issueLayout.addWidget(self.issueCombo)
         formLayout = QtWidgets.QFormLayout()
+        formLayout.setFormAlignment(
+            QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter
+        )
         form1Layout = QtWidgets.QFormLayout()
+        form2Layout = QtWidgets.QFormLayout()
 
         formLayout.addRow("operation: ", self.operationCombo)
         formLayout.addRow("type: ", self.dropletTypeCombo)
         formLayout.addRow("step", self.stepSpin)
 
-        form1Layout.addRow("parent-issue: ", self.parentIssueCombo)
-        form1Layout.addRow("issue: ", issueLayout)
-        form1Layout.addRow("", self.isRootCheckbox)
-        form1Layout.addRow("", self.isMismatchCheckbox)
-        form1Layout.addRow("notes: ", self.notesEdit)
+        form1Layout.addRow("parent-issue: ", self.parentIssueLabel)
+
+        form2Layout.addRow("issue: ", issueLayout)
+        form2Layout.addRow("", self.isMismatchCheckbox)
+        form2Layout.addRow("notes: ", self.notesEdit)
+
+        subLayout = QtWidgets.QHBoxLayout()
+        subLayout.addWidget(self.grid)
+        subLayout.addLayout(formLayout)
+        subLayout.setAlignment(formLayout, QtCore.Qt.AlignmentFlag.AlignVCenter)
+
+        sub1Layout = QtWidgets.QGridLayout()
+        sub1Layout.addWidget(self.graphControlWidget, 0, 0)
+        sub1Layout.addWidget(self.isRootCheckbox, 0, 1)
+        sub1Layout.addLayout(form1Layout, 1, 0, 2, 0)
+
         layout.addWidget(self.runIDEdit)
         layout.addWidget(self.chipIDEdit)
-        layout.addWidget(self.grid)
-        layout.addLayout(formLayout)
-        layout.addWidget(self.graphControlWidget)
-        layout.addLayout(form1Layout)
+        layout.addWidget(line)
+        layout.addLayout(subLayout)
+        layout.addLayout(sub1Layout)
+        layout.addWidget(line1)
+        layout.addLayout(form2Layout)
         layout.addWidget(self.submitIssue)
 
         self.setLayout(layout)
@@ -136,7 +174,7 @@ class InputWidget(QtWidgets.QWidget):
 
     def on_is_root_toggled(self, checked: bool):
         if checked:
-            self.parentIssueCombo.setCurrentText("NA")
+            self.parentIssueLabel.setText("NA")
 
     def connect_signals(self):
         self.on_get_all_issues_options.connect(self.vm.get_all_issues_options)
@@ -176,8 +214,9 @@ class InputWidget(QtWidgets.QWidget):
         )
 
     def set_parent_issue_combo(self, issueIds):
-        self.parentIssueCombo.clear()
-        self.parentIssueCombo.addItems(issueIds + ["NA"])
+        pass
+        # self.parentIssueLabel.clear()
+        # self.parentIssueLabel.addItems(issueIds + ["NA"])
 
     def append_issue_option(self):
         data = [[self.issueCombo.itemText(i)] for i in range(self.issueCombo.count())]
@@ -203,7 +242,7 @@ class InputWidget(QtWidgets.QWidget):
         operationText = self.get_proper_operation_text(operationText)
         typeText = self.dropletTypeCombo.currentText()
         issueText = self.issueCombo.currentText()
-        parentIssueID = self.parentIssueCombo.currentText()
+        parentIssueID = self.parentIssueLabel.text()
         isRoot = self.isRootCheckbox.isChecked()
         isMismatchAffected = self.isMismatchCheckbox.isChecked()
         notesText = self.notesEdit.toPlainText()
@@ -248,7 +287,7 @@ class InputWidget(QtWidgets.QWidget):
         self.on_append_issue_ids.emit()
 
         self.grid.clear()
-        self.isRootCheckbox.setChecked(False)
+        self.isRootCheckbox.setChecked(True)
         self.isMismatchCheckbox.setChecked(False)
-        self.parentIssueCombo.setCurrentText("NA")
+        self.parentIssueLabel.setText("NA")
         self.notesEdit.clear()
