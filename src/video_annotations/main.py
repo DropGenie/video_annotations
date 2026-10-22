@@ -167,6 +167,15 @@ class MainWindow(QMainWindow):
         sdm = SupabaseDataManager()
         sdm.upload_data(issueTableData, "droplet-movement-issues-detailed")
         sdm.upload_data(hardFailureData, "droplet-movement-hard-failures")
+        QMessageBox.information(
+            self,
+            "Submitted",  # Window title
+            "Video Annotation for submitted !",  # Message text
+        )
+
+        # reset for next annotation
+        self.hardFailureListWidget.clear()
+        self.issueTable.clear()
 
         self.submitButton.setEnabled(True)
 

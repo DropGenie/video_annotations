@@ -112,6 +112,9 @@ class HardFailureListWidget(QWidget):
             widget.deleteLater()
         self.issue_widgets.clear()
 
+        self.runID = ""
+        self.chipID = ""
+
     def load(self, data_list: list[dict]):
         """Clears existing entries and loads a new list of dictionaries."""
         # 1. Clear old widgets safely

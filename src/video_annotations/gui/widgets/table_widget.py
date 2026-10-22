@@ -29,7 +29,15 @@ class DictTableWidget(QTableWidget):
         # Connect the built-in cell click signal to our internal handler
         self.cellClicked.connect(self._on_cell_clicked)
         self.setMinimumWidth(800)
-        self.setWordWrap(True)
+        # self.setWordWrap(True)
+
+        header = self.horizontalHeader()
+        # Makes every column stretch evenly to fill the width
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        # Automatically adjust the header height so multi-line wrapped text isn't cut off
+        self.horizontalHeader().setSectionResizeMode(
+            QHeaderView.ResizeMode.ResizeToContents
+        )
 
     def _on_cell_clicked(self, row: int, col: int):
         """Internal handler to check if the clicked cell belongs to the 'id' column."""
@@ -104,7 +112,8 @@ class DictTableWidget(QTableWidget):
         row_dict = {}
         for col, header in enumerate(self._headers):
             item = self.item(row, col)
-            row_dict[str(header)] = item.text() if item else ""
+            itemData = item.data(Qt.ItemDataRole.UserRole)
+            row_dict[str(header)] = itemData if item else ""
         return row_dict
 
     # ------------------------------------------------------------------
@@ -175,13 +184,17 @@ class DictTableWidget(QTableWidget):
             row_idx = start_row + i
             self._fill_row(row_idx, row_dict)
 
-        self._apply_sizing()
+        # self._apply_sizing()
 
     def _fill_row(self, row_idx: int, row_dict: dict):
         """Helper method to populate a single row with dictionary values matching headers."""
+        maxShowText = 15
         for col_idx, header in enumerate(self._headers):
             val = row_dict.get(header, "")
-            item = QTableWidgetItem(str(val) if val is not None else "")
+            textVal = str(val) if val is not None else ""
+            item = QTableWidgetItem(textVal[:maxShowText])
+            item.setToolTip(textVal)
+            item.setData(Qt.ItemDataRole.UserRole, textVal)
             item.setFlags(item.flags() & ~Qt.ItemIsEditable)
             self.setItem(row_idx, col_idx, item)
 
@@ -223,3 +236,9 @@ class DictTableWidget(QTableWidget):
 
         # Row heights must be computed AFTER column widths are final
         self.resizeRowsToContents()
+
+    def clear(self):
+        # delete all rows
+        while self.rowCount() > 0:
+            rowToDelete = self.rowCount() - 1
+            self.delete_row(rowToDelete)

@@ -1,131 +1,137 @@
 import sys
 import random
-from PySide6.QtCore import Qt, QTimer
-from PySide6.QtGui import QPainter, QColor
+import math
+from PySide6.QtCore import Qt, QTimer, QPoint
+from PySide6.QtGui import QPainter, QColor, QBrush
 from PySide6.QtWidgets import (
     QApplication,
-    QMainWindow,
+    QWidget,
     QPushButton,
     QVBoxLayout,
-    QWidget,
-    QLabel,
+    QMessageBox,
 )
 
 
 class ConfettiParticle:
-    def __init__(self, width, height):
-        self.x = random.uniform(0, width)
-        self.y = random.uniform(-height, 0)
-        self.size = random.randint(8, 16)
+    def __init__(self, x, y):
+        self.x = x
+        self.y = y
+
+        # Random angle and velocity for explosion spread
+        angle = random.uniform(0, 2 * math.pi)
+        speed = random.uniform(2, 10)
+
+        self.vx = math.cos(angle) * speed
+        self.vy = math.sin(angle) * speed - 2  # slight upward bias
+
+        self.size = random.randint(6, 12)
         self.color = QColor(
             random.randint(50, 255), random.randint(50, 255), random.randint(50, 255)
         )
-        self.speed_y = random.uniform(3, 7)
-        self.speed_x = random.uniform(-1.5, 1.5)
+        self.alpha = 255
         self.rotation = random.uniform(0, 360)
-        self.rotation_speed = random.uniform(-6, 6)
+        self.rot_speed = random.uniform(-10, 10)
 
-    def update(self, width, height):
-        self.y += self.speed_y
-        self.x += self.speed_x
-        self.rotation += self.rotation_speed
-
-        # Reset particle to the top if it falls off screen
-        if self.y > height:
-            self.y = random.uniform(-50, 0)
-            self.x = random.uniform(0, width)
+    def update(self):
+        self.x += self.vx
+        self.y += self.vy
+        self.vy += 0.4  # Gravity effect
+        self.vx *= 0.98  # Air resistance / drag
+        self.alpha = max(0, self.alpha - 5)  # Fade out
+        self.rotation += self.rot_speed
 
 
-class ConfettiWidget(QWidget):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        # Allow mouse clicks to pass straight through the confetti overlay
-        self.setAttribute(Qt.WA_TransparentForMouseEvents)
-        self.setAttribute(Qt.WA_NoSystemBackground)
+class MainWindow(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("QMessageBox Confetti Trigger")
+        self.resize(800, 600)
+        self.setStyleSheet("background-color: #1e1e2e;")
 
         self.particles = []
+
+        # Layout & Button to trigger the MessageBox
+        layout = QVBoxLayout(self)
+        self.btn = QPushButton("Complete Task & Celebrate!")
+        self.btn.setStyleSheet("""
+            QPushButton {
+                background-color: #89b4fa;
+                color: #11111b;
+                font-size: 16px;
+                font-weight: bold;
+                padding: 12px 24px;
+                border-radius: 8px;
+            }
+            QPushButton:hover {
+                background-color: #b4befe;
+            }
+        """)
+        self.btn.clicked.connect(self.show_celebration_box)
+        layout.addWidget(self.btn, alignment=Qt.AlignCenter)
+
+        # Animation loop timer (~60 FPS)
         self.timer = QTimer(self)
-        self.timer.timeout.connect(self._update_confetti)
-        self.is_running = False
+        self.timer.timeout.connect(self.update_animation)
+        self.timer.start(16)
 
-    def start(self, count=120, duration_ms=4000):
-        """Starts the confetti animation for a given duration."""
-        self.particles = [
-            ConfettiParticle(self.width(), self.height()) for _ in range(count)
-        ]
-        self.is_running = True
-        self.timer.start(16)  # ~60 FPS
+    def show_celebration_box(self):
+        msg = QMessageBox(self)
+        msg.setWindowTitle("Success!")
+        msg.setText("Task completed successfully!")
+        msg.setInformativeText("Click OK to claim your reward.")
+        msg.setIcon(QMessageBox.Information)
 
-        # Automatically stop after duration
-        QTimer.singleShot(duration_ms, self.stop)
+        # Style the message box to match the dark theme
+        msg.setStyleSheet("""
+            QMessageBox {
+                background-color: #313244;
+                color: #cdd6f4;
+            }
+            QLabel {
+                color: #cdd6f4;
+            }
+            QPushButton {
+                background-color: #a6e3a1;
+                color: #11111b;
+                padding: 6px 16px;
+                font-weight: bold;
+                border-radius: 4px;
+            }
+        """)
 
-    def stop(self):
-        """Stops the animation and clears particles."""
-        self.timer.stop()
-        self.particles.clear()
-        self.update()
-        self.is_running = False
+        # Show the box modally
+        result = msg.exec()
 
-    def _update_confetti(self):
+        # Once closed, compute the center of the message box relative to this main window
+        box_geometry = msg.geometry()
+        center_global = box_geometry.center()
+        center_local = self.mapFromGlobal(center_global)
+
+        # Spawn particles from the message box's center coordinates
+        for _ in range(60):
+            self.particles.append(ConfettiParticle(center_local.x(), center_local.y()))
+
+    def update_animation(self):
         for p in self.particles:
-            p.update(self.width(), self.height())
+            p.update()
+        self.particles = [p for p in self.particles if p.alpha > 0]
         self.update()
 
     def paintEvent(self, event):
-        if not self.is_running:
-            return
-
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
 
         for p in self.particles:
+            color = QColor(p.color)
+            color.setAlpha(p.alpha)
+            painter.setBrush(QBrush(color))
+            painter.setPen(Qt.NoPen)
+
             painter.save()
             painter.translate(p.x, p.y)
             painter.rotate(p.rotation)
-            painter.setBrush(p.color)
-            painter.setPen(Qt.NoPen)
-            # Draw a small rectangular confetti piece
             painter.drawRect(-p.size // 2, -p.size // 4, p.size, p.size // 2)
             painter.restore()
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        # Keep overlay sized to parent window
-        if self.parent():
-            self.resize(self.parent().size())
-
-
-# --- Example Window ---
-class MainWindow(QMainWindow):
-    def __init__(self):
-        super().__init__()
-        self.setWindowTitle("Confetti Animation Example")
-        self.resize(500, 400)
-
-        central_widget = QWidget()
-        self.setCentralWidget(central_widget)
-
-        layout = QVBoxLayout(central_widget)
-
-        self.label = QLabel("Click the button to celebrate!", alignment=Qt.AlignCenter)
-        layout.addWidget(self.label)
-
-        self.btn = QPushButton("🎉 Trigger Confetti!")
-        self.btn.clicked.connect(self.trigger_confetti)
-        layout.addWidget(self.btn)
-
-        # Initialize the confetti overlay as a child of the main window
-        self.confetti = ConfettiWidget(self)
-        self.confetti.raise_()  # Ensure it sits on top of everything
-
-    def trigger_confetti(self):
-        # Start confetti for 4 seconds with 150 pieces
-        self.confetti.start(count=150, duration_ms=4000)
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        # Ensure the overlay covers the whole window when resized
-        self.confetti.resize(self.size())
 
 
 if __name__ == "__main__":
