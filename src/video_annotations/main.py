@@ -47,8 +47,6 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Experiment Controller")
         self.setMinimumSize(1800, 1000)
 
-        self.sdm = SupabaseDataManager()
-
         # 1. Create a central widget container
         central_widget = QtWidgets.QWidget(self)
         self.setCentralWidget(central_widget)
@@ -166,8 +164,9 @@ class MainWindow(QMainWindow):
 
         # submit detailed data
         issueTableData = self.issueTable.get_data()
-        self.sdm.upload_data(issueTableData, "droplet-movement-issues-detailed")
-        self.sdm.upload_data(hardFailureData, "droplet-movement-hard-failures")
+        sdm = SupabaseDataManager()
+        sdm.upload_data(issueTableData, "droplet-movement-issues-detailed")
+        sdm.upload_data(hardFailureData, "droplet-movement-hard-failures")
 
         self.submitButton.setEnabled(True)
 

@@ -18,12 +18,30 @@ class SupabaseDataManager:
         url = os.getenv("SUPABASE_URL")
         key = os.getenv("SUPABASE_KEY")
         self.client = create_client(url, key)
+
+        self._authenticate()
+        self.bucketName = "saved-frames"
+
+    def _authenticate(self):
+        """Authenticates or refreshes the existing session safely."""
+        try:
+            # Try to get the current session if it exists locally
+            session = self.client.auth.get_session()
+            if session and session.access_token:
+                # Attempt to refresh the session to ensure validity
+                res = self.client.auth.refresh_session()
+                if res.session:
+                    self.client.postgrest.auth(res.session.access_token)
+                    return
+        except Exception:
+            pass  # Fall back to fresh sign-in if refresh fails or no session exists
+
+        # Fallback: Sign in with password if no valid session/refresh token is available
         data = self.client.auth.sign_in_with_password(
             {"email": "dropgenienelumbo@gmail.com", "password": "lilypad08"}
         )
-        self.client.postgrest.auth(data.session.access_token)
-
-        self.bucketName = "saved-frames"
+        if data.session:
+            self.client.postgrest.auth(data.session.access_token)
 
     def sign_out(self):
         self.client.auth.sign_out()

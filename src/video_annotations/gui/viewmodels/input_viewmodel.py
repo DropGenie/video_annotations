@@ -15,21 +15,22 @@ class InputViewModel(QtCore.QObject):
 
     def __init__(self):
         super().__init__()
-        self.sdm = SupabaseDataManager()
         self.issues: dict[str, Issue] = {}
         self.rootIssues: list[Issue] = []  # ordered left -> right
 
     def get_all_issues_options(self):
-        data = self.sdm.download_drop_down_data()
+        sdm = SupabaseDataManager()
+        data = sdm.download_drop_down_data()
         self.on_issue_combo_downloaded.emit(data)
         return data
 
     def append_issue_option(self, issue, frameTitle):
+        sdm = SupabaseDataManager()
         data = {
             "issue": issue,
             "frame-title": frameTitle,
         }
-        self.sdm.append_movement_issue(data)
+        sdm.append_movement_issue(data)
         self.get_all_issues_options()
 
     def append_issue(self, issue):
