@@ -114,10 +114,13 @@ class MainWindow(QMainWindow):
         bottom_splitter.setStyleSheet(splitter_style)
         splitter.setStyleSheet(splitter_style)
 
+        mainSplitter = QtWidgets.QSplitter(Qt.Horizontal)
+        mainSplitter.addWidget(splitter)
+        mainSplitter.addWidget(self.inputWidget)
+
         # 4. Add them to the layout
-        layout.addWidget(splitter, 0, 0, 1, 1)  # spans 2 rows in col 0
+        layout.addWidget(mainSplitter, 0, 0, 1, 1)  # spans 2 rows in col 0
         layout.addWidget(self.submitButton, 1, 0)
-        layout.addWidget(self.inputWidget, 0, 1, 2, 1)
 
         # 5. Hook up a toggle signal/button (assuming inputWidget has or exposes a toggle button)
         # If the button lives in inputWidget, you can connect it like this:

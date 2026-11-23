@@ -322,11 +322,18 @@ class VideoFrameWidget(QWidget):
         self.btn_fwd1 = QPushButton("+1 ▶")
         self.btn_fwd5 = QPushButton("+5 ⏩")
 
+        self.btn_speedup2x = QPushButton("+2x")
+        self.btn_speeddown2x = QPushButton("-2x")
+
         self.btn_back5.clicked.connect(lambda: self.step(-5))
         self.btn_back1.clicked.connect(lambda: self.step(-1))
         self.btn_fwd1.clicked.connect(lambda: self.step(1))
         self.btn_fwd5.clicked.connect(lambda: self.step(5))
         self.btn_play.clicked.connect(self.toggle_play)
+        self.btn_speedup2x.clicked.connect(lambda: self.set_playback_fps(2, "increase"))
+        self.btn_speeddown2x.clicked.connect(
+            lambda: self.set_playback_fps(2, "decrease")
+        )
 
         self.spin = QSpinBox()
         self.spin.setRange(0, 0)
@@ -337,12 +344,19 @@ class VideoFrameWidget(QWidget):
         self.time_label = QLabel("0.000 s")
         self.time_label.setMinimumWidth(80)
 
+        self.fps_label = QLabel(f"FPS : {self._fps}")
+
         controls = QHBoxLayout()
         controls.addWidget(self.btn_back5)
         controls.addWidget(self.btn_back1)
         controls.addWidget(self.btn_play)
         controls.addWidget(self.btn_fwd1)
         controls.addWidget(self.btn_fwd5)
+        controls.addStretch(1)
+        controls.addWidget(self.btn_speeddown2x)
+        controls.addWidget(self.btn_speedup2x)
+        controls.addWidget(self.fps_label)
+        controls.addWidget(self.btn_play)
         controls.addStretch(1)
         controls.addWidget(QLabel("Frame:"))
         controls.addWidget(self.spin)
@@ -550,8 +564,7 @@ class VideoFrameWidget(QWidget):
         else:
             if self._current >= self._frame_count - 1:
                 self.seek(0)
-            interval = int(1000 / self._fps) if self._fps > 0 else 33
-            self._timer.start(max(interval, 1))
+            self.set_playback_fps(1, "increase")
             self.btn_play.setText("⏸ Pause")
 
     def _play_tick(self):
@@ -566,3 +579,17 @@ class VideoFrameWidget(QWidget):
         if self._cap is not None:
             self._cap.release()
         super().closeEvent(event)
+
+    def set_playback_fps(self, scale: int, increaseDecrease: str) -> None:
+        if increaseDecrease == "increase":
+            self._fps = self._fps * scale
+        elif increaseDecrease == "decrease":
+            self._fps = self._fps / scale
+
+        interval = int(1000 / self._fps) if self._fps > 0 else 33
+        timerTimeout = max(interval, 1)
+        self._timer.start(timerTimeout)
+        print(f"current fps : {self._fps}")
+        print(f"current timeout : {timerTimeout}")
+
+        self.fps_label.setText(f"FPS : {self._fps}")
